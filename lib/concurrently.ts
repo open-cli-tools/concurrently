@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import os from 'node:os';
 import { Writable } from 'node:stream';
 
-import { takeUntil } from 'rxjs';
+import { Observable, takeUntil } from 'rxjs';
 import treeKill from 'tree-kill';
 
 import {
@@ -19,7 +19,7 @@ import { ExpandShortcut } from './command-parser/expand-shortcut.js';
 import { ExpandWildcard } from './command-parser/expand-wildcard.js';
 import { CompletionListener, SuccessCondition } from './completion-listener.js';
 import { FlowController } from './flow-control/flow-controller.js';
-import { Logger } from './logger.js';
+import { Logger, LoggerOutput } from './logger.js';
 import { OutputWriter } from './output-writer.js';
 import { PrefixColorSelector } from './prefix-color-selector.js';
 import { createSpawn, getSpawnOpts } from './spawn.js';
@@ -45,6 +45,12 @@ export interface ConcurrentlyResult {
      * All commands created and ran by concurrently.
      */
     commands: Command[];
+
+    /**
+     * An observable that emits when there's been output logged.
+     * If no logger is provided, this will be a no-op observable.
+     */
+    logs: Observable<LoggerOutput>;
 
     /**
      * A promise that resolves when concurrently ran successfully according to the specified
@@ -249,6 +255,8 @@ export function concurrently(
 
     return {
         result,
+        // Fallback to a no-op observable since `options.logger` is optional.
+        logs: options.logger?.output || new Observable<LoggerOutput>(),
         commands,
     };
 }
