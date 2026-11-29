@@ -126,5 +126,26 @@ describe('#write()', () => {
             expect(writer.buffers).toEqual([[], [], []]);
             expect(writer.activeCommandIndex).toBe(2);
         });
+
+        it('keeps buffering a command that exited but has not closed yet, e.g. to be restarted', () => {
+            const writer = createWriter({ group: true });
+            writer.write(commands[1], 'first try');
+            // Exited, but the close event is held back until the command stops restarting
+            commands[1].state = 'exited';
+            writer.write(commands[2], 'hello');
+
+            closeCommand(commands[0]);
+            expect(outputStream.write.mock.calls).toEqual([['first try']]);
+            expect(writer.activeCommandIndex).toBe(1);
+
+            writer.write(commands[1], 'second try');
+            closeCommand(commands[1]);
+            expect(outputStream.write.mock.calls).toEqual([
+                ['first try'],
+                ['second try'],
+                ['hello'],
+            ]);
+            expect(writer.activeCommandIndex).toBe(2);
+        });
     });
 });
