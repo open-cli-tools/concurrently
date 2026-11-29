@@ -380,12 +380,11 @@ export class Logger {
             this.emit(this.lastWrite.command, '\n');
         }
 
-        // Clean lines should emit a prefix
-        if (!this.lastWrite || this.lastWrite.char === '\n') {
-            this.emit(command, prefix);
-        }
-
-        const textToWrite = text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
+        const textToWrite =
+            // Clean lines should emit a prefix
+            (!this.lastWrite || this.lastWrite.char === '\n' ? prefix : '') +
+            // Make sure to emit a prefix at each line break
+            text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
         this.emit(command, textToWrite);
     }
 

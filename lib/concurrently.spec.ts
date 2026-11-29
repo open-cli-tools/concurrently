@@ -60,9 +60,8 @@ it('log output is passed to output stream if logger is specified in options', ()
     create(['foo'], { logger, outputStream });
     logger.log('foo', 'bar');
 
-    expect(outputStream.write).toHaveBeenCalledTimes(2);
-    expect(outputStream.write).toHaveBeenCalledWith('foo');
-    expect(outputStream.write).toHaveBeenCalledWith('bar');
+    expect(outputStream.write).toHaveBeenCalledTimes(1);
+    expect(outputStream.write).toHaveBeenCalledWith('foobar');
 });
 
 it('log output is not passed to output stream after it has errored', () => {
