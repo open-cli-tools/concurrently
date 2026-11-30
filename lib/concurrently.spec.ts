@@ -2,6 +2,7 @@ import type { CpuInfo } from 'node:os';
 import os from 'node:os';
 import { Writable } from 'node:stream';
 
+import { subscribeSpyTo } from '@hirez_io/observer-spy';
 import { beforeEach, expect, it, Mock, MockedObject, vi } from 'vitest';
 
 import { createMockInstance } from './__fixtures__/create-mock-instance.js';
@@ -60,9 +61,8 @@ it('log output is passed to output stream if logger is specified in options', ()
     create(['foo'], { logger, outputStream });
     logger.log('foo', 'bar');
 
-    expect(outputStream.write).toHaveBeenCalledTimes(2);
-    expect(outputStream.write).toHaveBeenCalledWith('foo');
-    expect(outputStream.write).toHaveBeenCalledWith('bar');
+    expect(outputStream.write).toHaveBeenCalledTimes(1);
+    expect(outputStream.write).toHaveBeenCalledWith('foobar');
 });
 
 it('log output is not passed to output stream after it has errored', () => {
@@ -75,6 +75,21 @@ it('log output is not passed to output stream after it has errored', () => {
     logger.log('foo', 'bar');
 
     expect(outputStream.write).not.toHaveBeenCalled();
+});
+
+it('log output is emitted on the `logs` observable', () => {
+    const logger = new Logger({ hide: [] });
+    const { logs, commands } = create(['foo'], { logger });
+    const logsSpy = subscribeSpyTo(logs);
+
+    logger.log('[global] ', 'foo');
+    logger.log('[0] ', 'foo', commands[0]);
+
+    expect(logsSpy.getValues()).toEqual([
+        { command: undefined, text: '[global] foo' },
+        { command: undefined, text: '\n' },
+        { command: commands[0], text: '[0] foo' },
+    ]);
 });
 
 it('spawns commands up to configured limit at once', () => {

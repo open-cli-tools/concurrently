@@ -130,10 +130,12 @@ Check out documentation and other usage examples in the [`docs` directory](./doc
     to use when prefixing with `time`. Default: `yyyy-MM-dd HH:mm:ss.SSS`
   - `additionalArguments`: list of additional arguments passed that will get replaced in each command. If not defined, no argument replacing will happen.
 
-> **Returns:** an object in the shape `{ result, commands }`.
+> **Returns:** an object in the shape `{ result, logs, commands }`.
 >
 > - `result`: a `Promise` that resolves if the run was successful (according to `successCondition` option),
 >   or rejects, containing an array of [`CloseEvent`](#CloseEvent), in the order that the commands terminated.
+> - `logs`: an observable that emits all logged text in the form of `{ command, text }`.
+>   If `command` is undefined, it's a global log (e.g. teardown information).
 > - `commands`: an array of all spawned [`Command`s](#Command).
 
 Example:

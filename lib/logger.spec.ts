@@ -23,9 +23,8 @@ describe('#log()', () => {
         logger.log('foo', 'bar');
 
         const values = spy.getValues();
-        expect(values).toHaveLength(2);
-        expect(values[0]).toEqual({ command: undefined, text: 'foo' });
-        expect(values[1]).toEqual({ command: undefined, text: 'bar' });
+        expect(values).toHaveLength(1);
+        expect(values[0]).toEqual({ command: undefined, text: 'foobar' });
     });
 
     it('emits multiple lines of text with prefix on each', () => {
@@ -33,9 +32,8 @@ describe('#log()', () => {
         logger.log('foo', 'bar\nbaz\n');
 
         const values = spy.getValues();
-        expect(values).toHaveLength(2);
-        expect(values[0]).toEqual({ command: undefined, text: 'foo' });
-        expect(values[1]).toEqual({ command: undefined, text: 'bar\nfoobaz\n' });
+        expect(values).toHaveLength(1);
+        expect(values[0]).toEqual({ command: undefined, text: 'foobar\nfoobaz\n' });
     });
 
     it('does not emit prefix if previous call from same command did not finish with a LF', () => {
@@ -44,7 +42,7 @@ describe('#log()', () => {
         logger.log('foo', 'bar', command);
         logger.log('foo', 'baz', command);
 
-        expect(spy.getValuesLength()).toBe(3);
+        expect(spy.getValuesLength()).toBe(2);
         expect(spy.getLastValue()).toEqual({ command, text: 'baz' });
     });
 
@@ -57,10 +55,9 @@ describe('#log()', () => {
         logger.log('foo', 'baz', command2);
 
         const values = spy.getValues();
-        expect(values).toHaveLength(5);
+        expect(values).toHaveLength(3);
         expect(values).toContainEqual({ command: command1, text: '\n' });
-        expect(values).toContainEqual({ command: command2, text: 'foo' });
-        expect(values).toContainEqual({ command: command2, text: 'baz' });
+        expect(values).toContainEqual({ command: command2, text: 'foobaz' });
     });
 
     it('does not emit prefix nor handle text if logger is in raw mode', () => {
@@ -742,8 +739,8 @@ describe('#toggleColors()', () => {
         logger.logGlobalEvent('baz');
 
         const texts = spy.getValues().map((value) => value.text);
-        expect(texts).toContain(`${chalk.red('[foo]')} `);
-        expect(texts).toContain(`${chalk.reset('-->')} `);
+        expect(texts).toContain(`${chalk.red('[foo]')} bar`);
+        expect(texts).toContain(`${chalk.reset('-->')} ${chalk.reset('baz')}\n`);
     });
 
     it('uses no colors when off', () => {
@@ -755,7 +752,7 @@ describe('#toggleColors()', () => {
         logger.logGlobalEvent('baz');
 
         const texts = spy.getValues().map((value) => value.text);
-        expect(texts).toContain('[foo] ');
-        expect(texts).toContain('--> ');
+        expect(texts).toContain('[foo] bar');
+        expect(texts).toContain('--> baz\n');
     });
 });
