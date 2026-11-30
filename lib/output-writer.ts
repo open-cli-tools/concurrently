@@ -36,14 +36,18 @@ export class OutputWriter {
         this.buffers = commands.map(() => []);
 
         if (this.group) {
+            // A command's state can't tell whether it's done: it's also `exited` while waiting to be
+            // restarted. Its close event is only emitted once it's done, so keep track of those.
+            const closed = new Set<number>();
             Rx.merge(...commands.map((c) => c.close)).subscribe((command) => {
+                closed.add(command.index);
                 if (command.index !== this.activeCommandIndex) {
                     return;
                 }
                 for (let i = command.index + 1; i < commands.length; i++) {
                     this.activeCommandIndex = i;
                     this.flushBuffer(i);
-                    if (commands[i].state !== 'exited' && commands[i].state !== 'errored') {
+                    if (!closed.has(i)) {
                         break;
                     }
                 }
