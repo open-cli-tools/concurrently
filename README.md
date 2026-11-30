@@ -110,7 +110,6 @@ Check out documentation and other usage examples in the [`docs` directory](./doc
   - `outputStream`: a [`Writable` stream](https://nodejs.org/docs/latest/api/stream.html#writable-streams)
     to write combined log text to. Default: `process.stdout`. For command metadata, see
     [Routing logs by command](#routing-logs-by-command).
-  - `logger`: a `Logger` instance to use instead of the default logger.
   - `prefix`: the prefix type to use when logging processes output.
     Possible values: `index`, `pid`, `time`, `command`, `name`, `none`, or a template (eg `[{time} process: {pid}]`).
     Default: the name of the process, or its index if no name is set.
@@ -132,10 +131,12 @@ Check out documentation and other usage examples in the [`docs` directory](./doc
     to use when prefixing with `time`. Default: `yyyy-MM-dd HH:mm:ss.SSS`
   - `additionalArguments`: list of additional arguments passed that will get replaced in each command. If not defined, no argument replacing will happen.
 
-> **Returns:** an object in the shape `{ result, commands }`.
+> **Returns:** an object in the shape `{ result, logs, commands }`.
 >
 > - `result`: a `Promise` that resolves if the run was successful (according to `successCondition` option),
 >   or rejects, containing an array of [`CloseEvent`](#CloseEvent), in the order that the commands terminated.
+> - `logs`: an observable that emits all logged text in the form of `{ command, text }`.
+>   If `command` is undefined, it's a global log (e.g. teardown information).
 > - `commands`: an array of all spawned [`Command`s](#Command).
 
 Example:
@@ -167,43 +168,40 @@ result.then(success, failure);
 
 ### Routing logs by command
 
-`outputStream` receives formatted text, not the command that produced it. To route
-the text by command without parsing prefixes, subscribe to a `Logger`'s `output`
-observable before starting the commands. Each event has `{ command, text }`;
-`command` is `undefined` for global events.
+Subscribe to the returned `logs` observable to route output by command without parsing prefixes.
+Each event contains `{ command, text }`, with `command` set to `undefined` for global messages.
+The `outputStream` option receives the combined text without command metadata.
 
 ```js
 import { Writable } from 'node:stream';
-import { concurrently, Logger } from 'concurrently';
+import { concurrently } from 'concurrently';
 
-const logger = new Logger({ prefixFormat: 'none' });
-const logs = new Map();
-const subscription = logger.output.subscribe(({ command, text }) => {
-  const key = command?.index ?? 'global';
-  logs.set(key, (logs.get(key) ?? '') + text);
-});
-
-// Discard the combined stream because we're collecting the same logs separately.
+// Discard the combined stream because we're collecting the logs separately.
 const outputStream = new Writable({
   write(_chunk, _encoding, callback) {
     callback();
   },
 });
+const { logs, result } = concurrently(['echo ready', 'echo ready'], {
+  outputStream,
+  prefix: 'none',
+});
+const byCommand = new Map();
+const subscription = logs.subscribe(({ command, text }) => {
+  const key = command?.index ?? 'global';
+  byCommand.set(key, (byCommand.get(key) ?? '') + text);
+});
 
 try {
-  const { result } = concurrently(['echo ready', 'echo ready'], {
-    logger,
-    outputStream,
-  });
   await result;
 } finally {
   subscription.unsubscribe();
 }
 ```
 
-Here, `logs.get(0)` and `logs.get(1)` hold the formatted output of the two commands
-even though their text is identical. For direct, unformatted output, subscribe
-to `Command.stdout` or `Command.stderr` instead.
+Both `byCommand.get(0)` and `byCommand.get(1)` contain the same text, but belong to
+different commands. The observable includes formatted output and lifecycle messages. If you
+need only the raw stdout or stderr streams, use `Command.stdout` or `Command.stderr` instead.
 
 ### `Command`
 

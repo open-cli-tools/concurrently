@@ -76,6 +76,12 @@ function applyColor(chalkInstance: ChalkInstance, colorString: string): ChalkIns
     return color;
 }
 
+export interface LoggerOutput {
+    /** If undefined, the output is global. */
+    command: Command | undefined;
+    text: string;
+}
+
 export class Logger {
     private readonly hide: CommandIdentifier[];
     private readonly show: CommandIdentifier[];
@@ -100,9 +106,8 @@ export class Logger {
 
     /**
      * Observable that emits when there's been output logged.
-     * If `command` is is `undefined`, then the log is for a global event.
      */
-    readonly output = new Rx.Subject<{ command: Command | undefined; text: string }>();
+    readonly output = new Rx.Subject<LoggerOutput>();
 
     constructor({
         hide,
@@ -375,12 +380,11 @@ export class Logger {
             this.emit(this.lastWrite.command, '\n');
         }
 
-        // Clean lines should emit a prefix
-        if (!this.lastWrite || this.lastWrite.char === '\n') {
-            this.emit(command, prefix);
-        }
-
-        const textToWrite = text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
+        const textToWrite =
+            // Clean lines should emit a prefix
+            (!this.lastWrite || this.lastWrite.char === '\n' ? prefix : '') +
+            // Make sure to emit a prefix at each line break
+            text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
         this.emit(command, textToWrite);
     }
 
