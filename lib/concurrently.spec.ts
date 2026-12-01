@@ -141,6 +141,24 @@ it('spawns commands up to percent based limit at once', () => {
     expect(spawn).toHaveBeenCalledWith('qux', expect.objectContaining({}));
 });
 
+it('spawns at least one command at once when percent based limit rounds to zero', () => {
+    // Mock architecture with 4 cores
+    const cpusSpy = vi.spyOn(os, 'cpus');
+    cpusSpy.mockReturnValue(
+        Array.from<CpuInfo>({ length: 4 }).fill({
+            model: 'Intel',
+            speed: 0,
+            times: { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 },
+        }),
+    );
+
+    create(['foo', 'bar', 'baz', 'qux'], { maxProcesses: '10%' });
+
+    // 10% of 4 cores rounds to 0, which should still allow 1 process
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledWith('foo', expect.objectContaining({}));
+});
+
 it('finishes without spawning commands for an already-aborted signal', async () => {
     const abortController = new AbortController();
     abortController.abort();
