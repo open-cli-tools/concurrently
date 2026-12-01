@@ -108,7 +108,8 @@ Check out documentation and other usage examples in the [`docs` directory](./doc
     Can be an array containing the strings `success` (status code zero) and/or `failure` (non-zero exit status).
   - `maxProcesses`: how many processes should run at once.
   - `outputStream`: a [`Writable` stream](https://nodejs.org/docs/latest/api/stream.html#writable-streams)
-    to write logs to. Default: `process.stdout`.
+    to write combined log text to. Default: `process.stdout`. For command metadata, see
+    [Routing logs by command](#routing-logs-by-command).
   - `prefix`: the prefix type to use when logging processes output.
     Possible values: `index`, `pid`, `time`, `command`, `name`, `none`, or a template (eg `[{time} process: {pid}]`).
     Default: the name of the process, or its index if no name is set.
@@ -164,6 +165,43 @@ const { result } = concurrently(
 );
 result.then(success, failure);
 ```
+
+### Routing logs by command
+
+Subscribe to the returned `logs` observable to route output by command without parsing prefixes.
+Each event contains `{ command, text }`, with `command` set to `undefined` for global messages.
+The `outputStream` option receives the combined text without command metadata.
+
+```js
+import { Writable } from 'node:stream';
+import { concurrently } from 'concurrently';
+
+// Discard the combined stream because we're collecting the logs separately.
+const outputStream = new Writable({
+  write(_chunk, _encoding, callback) {
+    callback();
+  },
+});
+const { logs, result } = concurrently(['echo ready', 'echo ready'], {
+  outputStream,
+  prefix: 'none',
+});
+const byCommand = new Map();
+const subscription = logs.subscribe(({ command, text }) => {
+  const key = command?.index ?? 'global';
+  byCommand.set(key, (byCommand.get(key) ?? '') + text);
+});
+
+try {
+  await result;
+} finally {
+  subscription.unsubscribe();
+}
+```
+
+Both `byCommand.get(0)` and `byCommand.get(1)` contain the same text, but belong to
+different commands. The observable includes formatted output and lifecycle messages. If you
+need only the raw stdout or stderr streams, use `Command.stdout` or `Command.stderr` instead.
 
 ### `Command`
 
