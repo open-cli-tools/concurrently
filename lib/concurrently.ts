@@ -242,7 +242,10 @@ export function concurrently(
     const maxProcesses = Math.max(
         1,
         (typeof options.maxProcesses === 'string' && options.maxProcesses.endsWith('%')
-            ? Math.round((os.cpus().length * Number(options.maxProcesses.slice(0, -1))) / 100)
+            ? Math.max(
+                  1,
+                  Math.round((os.cpus().length * Number(options.maxProcesses.slice(0, -1))) / 100),
+              )
             : Number(options.maxProcesses)) || commandsLeft.length,
     );
     for (let i = 0; i < maxProcesses; i++) {
