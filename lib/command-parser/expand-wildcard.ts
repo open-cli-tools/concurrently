@@ -88,7 +88,9 @@ export class ExpandWildcard implements CommandParser {
                 commandInfo.command,
             ) || [];
 
-        const wildcardPosition = (scriptGlob || '').indexOf('*');
+        const [, omission] = OMISSION.exec(scriptGlob || '') || [];
+        const scriptGlobSansOmission = (scriptGlob || '').replace(OMISSION, '');
+        const wildcardPosition = scriptGlobSansOmission.indexOf('*');
 
         // If the regex didn't match an npm script, or it has no wildcard,
         // then we have nothing to do here
@@ -96,8 +98,6 @@ export class ExpandWildcard implements CommandParser {
             return commandInfo;
         }
 
-        const [, omission] = OMISSION.exec(scriptGlob) || [];
-        const scriptGlobSansOmission = scriptGlob.replace(OMISSION, '');
         const preWildcard = escapeRegExp(scriptGlobSansOmission.slice(0, wildcardPosition));
         const postWildcard = escapeRegExp(scriptGlobSansOmission.slice(wildcardPosition + 1));
         const wildcardRegex = new RegExp(`^${preWildcard}(.*?)${postWildcard}$`);

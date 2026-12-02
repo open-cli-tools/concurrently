@@ -271,6 +271,21 @@ describe.each(['npm run', 'yarn run', 'pnpm run', 'bun run', 'node --run'])(
             ]);
         });
 
+        it('allows negation before the wildcard', () => {
+            readPackage.mockReturnValue({
+                scripts: {
+                    'lint:js': '',
+                    'lint:ts': '',
+                    'lint:fix:js': '',
+                },
+            });
+
+            expect(parser.parse(createCommandInfo(`${command} lint:(!fix)*`))).toEqual([
+                { name: 'js', command: `${command} lint:js` },
+                { name: 'ts', command: `${command} lint:ts` },
+            ]);
+        });
+
         it('caches scripts upon calls', () => {
             readPackage.mockReturnValue({});
 
