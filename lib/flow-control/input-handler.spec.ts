@@ -108,6 +108,20 @@ it('forwards input stream to target name specified in input', () => {
     expect(commands[1].stdin?.write).toHaveBeenCalledExactlyOnceWith('something');
 });
 
+it('forwards input stream to target name that contains a colon', () => {
+    commands = [
+        new FakeCommand('build', 'echo foo', 0),
+        new FakeCommand('build:js', 'echo bar', 1),
+    ];
+    controller.handle(commands);
+
+    inputStream.write('build:js:rs');
+    inputStream.write('build:rs');
+
+    expect(commands[1].stdin?.write).toHaveBeenCalledExactlyOnceWith('rs');
+    expect(commands[0].stdin?.write).toHaveBeenCalledExactlyOnceWith('rs');
+});
+
 it('logs error if command has no stdin open', () => {
     commands[0].stdin = undefined;
     controller.handle(commands);

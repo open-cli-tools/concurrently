@@ -13,7 +13,8 @@ import { FlowController } from './flow-controller.js';
  *
  * Input can start with a command identifier, in which case it will be sent to that specific command.
  * For instance, `0:bla` will send `bla` to command at index `0`, and `server:stop` will send `stop`
- * to command with name `server`.
+ * to command with name `server`. Names may contain colons; the longest matching one wins,
+ * so `build:js:rs` sends `rs` to command with name `build:js`.
  *
  * If the input doesn't start with a command identifier, it is then always sent to the default target.
  */
@@ -58,16 +59,21 @@ export class InputHandler implements FlowController {
             }
         }
 
+        // Longest first, so that a name like `build:js` wins over `build`
+        const targets = [...commandsMap.keys()].sort((a, b) => b.length - a.length);
+
         Rx.fromEvent(inputStream, 'data')
             .pipe(map((data) => String(data)))
             .subscribe((data) => {
-                const dataParts = data.split(/:(.+)/s);
-                let target = dataParts[0];
-                let command = commandsMap.get(target);
+                let target = targets.find(
+                    (name) => data.startsWith(`${name}:`) && data.length > name.length + 1,
+                );
+                let command: Command | undefined;
                 let input: string;
 
-                if (dataParts.length > 1 && command) {
-                    input = dataParts[1];
+                if (target !== undefined) {
+                    command = commandsMap.get(target);
+                    input = data.slice(target.length + 1);
                 } else {
                     // If `target` does not match a registered command,
                     // fallback to `defaultInputTarget` and forward the whole input data
