@@ -543,6 +543,16 @@ describe('--timings', () => {
         expect(lines).toContainEqual(expect.stringMatching(tableHeaderRowRegex));
         expect(lines).toContainEqual(expect.stringMatching(tableBottomBorderRegex));
     });
+
+    it('shows timings when killed commands never started', async () => {
+        const lines = await run(
+            '--timings --max-processes 1 --kill-others "exit 0" "node __fixtures__/sleep.js 10"',
+        ).getLogLines();
+
+        expect(lines).toContainEqual(expect.stringMatching(tableTopBorderRegex));
+        expect(lines).toContainEqual(expect.stringMatching(tableHeaderRowRegex));
+        expect(lines).toContainEqual(expect.stringMatching(tableBottomBorderRegex));
+    });
 });
 
 describe('--passthrough-arguments', () => {
