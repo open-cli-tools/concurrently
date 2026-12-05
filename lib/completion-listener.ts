@@ -6,8 +6,8 @@ import { CloseEvent, Command } from './command.js';
 /**
  * Defines which command(s) in a list must exit successfully (with an exit code of `0`):
  *
- * - `first`: only the first specified command;
- * - `last`: only the last specified command;
+ * - `first`: only the first command to exit;
+ * - `last`: only the last command to exit;
  * - `all`: all commands.
  * - `command-{name|index}`: only the commands with the specified names or index.
  * - `!command-{name|index}`: all commands but the ones with the specified names or index.
