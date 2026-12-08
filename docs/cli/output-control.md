@@ -1,6 +1,7 @@
 # Output Control
 
 concurrently offers a few ways to control a command's output.
+When piping this output to another command, concurrently waits for pending output before exiting, so a slow reader can delay its exit.
 
 ## Hiding
 
