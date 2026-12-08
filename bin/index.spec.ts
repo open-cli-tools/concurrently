@@ -1,7 +1,9 @@
 import { execSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { setTimeout } from 'node:timers/promises';
 
 import { subscribeSpyTo } from '@hirez_io/observer-spy';
 import { sendCtrlC, spawnWithWrapper } from 'ctrlc-wrapper';
@@ -309,6 +311,46 @@ describe('--group', () => {
             expect.stringContaining('baz'),
         ]);
     });
+
+    it.each([0, 1])(
+        'flushes grouped output to a slow pipe before exiting with %s',
+        async (code) => {
+            const size = 2 ** 21;
+            const child = spawn(
+                process.execPath,
+                [
+                    concurrentlyBin,
+                    '--group',
+                    '--hide',
+                    '0',
+                    '--prefix',
+                    'none',
+                    '--no-color',
+                    'echo first',
+                    `node -e "process.stdout.write('x'.repeat(${size})); process.exitCode = ${code}"`,
+                ],
+                { stdio: ['ignore', 'pipe', 'inherit'], timeout: 10_000, killSignal: 'SIGKILL' },
+            );
+            const readSlowly = async () => {
+                let stdout = '';
+                for await (const chunk of child.stdout.setEncoding('utf8')) {
+                    stdout += chunk;
+                    // Let the pipe fill up instead of continuously draining the child output.
+                    await setTimeout(5);
+                }
+                return stdout;
+            };
+            const [[exitCode, signal], stdout] = await Promise.all([
+                once(child, 'close'),
+                readSlowly(),
+            ]);
+
+            expect({ exitCode, signal }).toEqual({ exitCode: code, signal: null });
+            expect(stdout.split('\n', 1)[0]).toHaveLength(size);
+            expect(stdout.startsWith('x'.repeat(size))).toBe(true);
+        },
+        15_000,
+    );
 });
 
 describe('--names', () => {
