@@ -4,7 +4,7 @@ import Rx from 'rxjs';
 import { Command, CommandIdentifier } from './command.js';
 import { DateFormatter } from './date-format.js';
 import * as defaults from './defaults.js';
-import { escapeRegExp, splitOutsideParens } from './utils.js';
+import { shouldHideCommand, splitOutsideParens } from './utils.js';
 
 const defaultChalk = chalk;
 const noColorChalk = new Chalk({ level: 0 });
@@ -76,8 +76,15 @@ function applyColor(chalkInstance: ChalkInstance, colorString: string): ChalkIns
     return color;
 }
 
+export interface LoggerOutput {
+    /** If undefined, the output is global. */
+    command: Command | undefined;
+    text: string;
+}
+
 export class Logger {
     private readonly hide: CommandIdentifier[];
+    private readonly show: CommandIdentifier[];
     private readonly raw: boolean;
     private readonly prefixFormat?: string;
     private readonly commandLength: number;
@@ -99,12 +106,12 @@ export class Logger {
 
     /**
      * Observable that emits when there's been output logged.
-     * If `command` is is `undefined`, then the log is for a global event.
      */
-    readonly output = new Rx.Subject<{ command: Command | undefined; text: string }>();
+    readonly output = new Rx.Subject<LoggerOutput>();
 
     constructor({
         hide,
+        show,
         prefixFormat,
         commandLength,
         raw = false,
@@ -114,6 +121,12 @@ export class Logger {
          * Which commands should have their output hidden.
          */
         hide?: CommandIdentifier[];
+
+        /**
+         * Which commands should have their output shown.
+         * When set and non-empty, only these commands are shown (unless also listed in `hide`).
+         */
+        show?: CommandIdentifier[];
 
         /**
          * Whether output should be formatted to include prefixes and whether "event" logs will be
@@ -139,6 +152,7 @@ export class Logger {
         timestampFormat?: string;
     }) {
         this.hide = (hide || []).map(String);
+        this.show = (show || []).map(String);
         this.raw = raw;
         this.prefixFormat = prefixFormat;
         this.commandLength = commandLength || defaults.prefixLength;
@@ -192,10 +206,11 @@ export class Logger {
             return { type: 'default', value: prefixes[prefix] };
         }
 
-        const value = Object.entries(prefixes).reduce((prev, [key, val]) => {
-            const keyRegex = new RegExp(escapeRegExp(`{${key}}`), 'g');
-            return prev.replace(keyRegex, String(val));
-        }, prefix);
+        // Replace all placeholders in a single pass, and with a function, so that the replaced values
+        // are used as is, even if they contain placeholders or replacement patterns such as `$$`.
+        const value = prefix.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
+            Object.hasOwn(prefixes, key) ? prefixes[key] : placeholder,
+        );
         return { type: 'template', value };
     }
 
@@ -271,7 +286,7 @@ export class Logger {
     }
 
     logCommandText(text: string, command: Command) {
-        if (this.hide.includes(String(command.index)) || this.hide.includes(command.name)) {
+        if (shouldHideCommand(command, this.hide, this.show)) {
             return;
         }
 
@@ -366,12 +381,11 @@ export class Logger {
             this.emit(this.lastWrite.command, '\n');
         }
 
-        // Clean lines should emit a prefix
-        if (!this.lastWrite || this.lastWrite.char === '\n') {
-            this.emit(command, prefix);
-        }
-
-        const textToWrite = text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
+        const textToWrite =
+            // Clean lines should emit a prefix
+            (!this.lastWrite || this.lastWrite.char === '\n' ? prefix : '') +
+            // Make sure to emit a prefix at each line break
+            text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
         this.emit(command, textToWrite);
     }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import os from 'node:os';
 import { Writable } from 'node:stream';
 
-import { takeUntil } from 'rxjs';
+import { Observable, takeUntil } from 'rxjs';
 import treeKill from 'tree-kill';
 
 import {
@@ -19,11 +19,11 @@ import { ExpandShortcut } from './command-parser/expand-shortcut.js';
 import { ExpandWildcard } from './command-parser/expand-wildcard.js';
 import { CompletionListener, SuccessCondition } from './completion-listener.js';
 import { FlowController } from './flow-control/flow-controller.js';
-import { Logger } from './logger.js';
+import { Logger, LoggerOutput } from './logger.js';
 import { OutputWriter } from './output-writer.js';
 import { PrefixColorSelector } from './prefix-color-selector.js';
 import { createSpawn, getSpawnOpts } from './spawn.js';
-import { castArray } from './utils.js';
+import { castArray, shouldHideCommand } from './utils.js';
 
 const defaults: ConcurrentlyOptions = {
     spawn: createSpawn(),
@@ -45,6 +45,12 @@ export interface ConcurrentlyResult {
      * All commands created and ran by concurrently.
      */
     commands: Command[];
+
+    /**
+     * An observable that emits when there's been output logged.
+     * If no logger is provided, this will be a no-op observable.
+     */
+    logs: Observable<LoggerOutput>;
 
     /**
      * A promise that resolves when concurrently ran successfully according to the specified
@@ -108,6 +114,12 @@ export interface ConcurrentlyOptions {
      * Which commands should have their output hidden.
      */
     hide?: CommandIdentifier[];
+
+    /**
+     * Which commands should have their output shown.
+     * When set and non-empty, only these commands are shown (unless also listed in `hide`).
+     */
+    show?: CommandIdentifier[];
 
     /**
      * The current working directory of commands which didn't specify one.
@@ -176,11 +188,12 @@ export function concurrently(
     }
 
     const hide = (options.hide || []).map(String);
+    const show = (options.show || []).map(String);
     let commands = baseCommands
         .map(mapToCommandInfo)
         .flatMap((command) => parseCommand(command, commandParsers))
         .map((command, index) => {
-            const hidden = hide.includes(command.name) || hide.includes(String(index));
+            const hidden = shouldHideCommand({ name: command.name, index }, hide, show);
             return new Command(
                 {
                     index,
@@ -229,7 +242,10 @@ export function concurrently(
     const maxProcesses = Math.max(
         1,
         (typeof options.maxProcesses === 'string' && options.maxProcesses.endsWith('%')
-            ? Math.round((os.cpus().length * Number(options.maxProcesses.slice(0, -1))) / 100)
+            ? Math.max(
+                  1,
+                  Math.round((os.cpus().length * Number(options.maxProcesses.slice(0, -1))) / 100),
+              )
             : Number(options.maxProcesses)) || commandsLeft.length,
     );
     for (let i = 0; i < maxProcesses; i++) {
@@ -242,6 +258,8 @@ export function concurrently(
 
     return {
         result,
+        // Fallback to a no-op observable since `options.logger` is optional.
+        logs: options.logger?.output || new Observable<LoggerOutput>(),
         commands,
     };
 }

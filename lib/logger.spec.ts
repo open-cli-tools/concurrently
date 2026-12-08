@@ -23,9 +23,8 @@ describe('#log()', () => {
         logger.log('foo', 'bar');
 
         const values = spy.getValues();
-        expect(values).toHaveLength(2);
-        expect(values[0]).toEqual({ command: undefined, text: 'foo' });
-        expect(values[1]).toEqual({ command: undefined, text: 'bar' });
+        expect(values).toHaveLength(1);
+        expect(values[0]).toEqual({ command: undefined, text: 'foobar' });
     });
 
     it('emits multiple lines of text with prefix on each', () => {
@@ -33,9 +32,8 @@ describe('#log()', () => {
         logger.log('foo', 'bar\nbaz\n');
 
         const values = spy.getValues();
-        expect(values).toHaveLength(2);
-        expect(values[0]).toEqual({ command: undefined, text: 'foo' });
-        expect(values[1]).toEqual({ command: undefined, text: 'bar\nfoobaz\n' });
+        expect(values).toHaveLength(1);
+        expect(values[0]).toEqual({ command: undefined, text: 'foobar\nfoobaz\n' });
     });
 
     it('does not emit prefix if previous call from same command did not finish with a LF', () => {
@@ -44,7 +42,7 @@ describe('#log()', () => {
         logger.log('foo', 'bar', command);
         logger.log('foo', 'baz', command);
 
-        expect(spy.getValuesLength()).toBe(3);
+        expect(spy.getValuesLength()).toBe(2);
         expect(spy.getLastValue()).toEqual({ command, text: 'baz' });
     });
 
@@ -57,10 +55,9 @@ describe('#log()', () => {
         logger.log('foo', 'baz', command2);
 
         const values = spy.getValues();
-        expect(values).toHaveLength(5);
+        expect(values).toHaveLength(3);
         expect(values).toContainEqual({ command: command1, text: '\n' });
-        expect(values).toContainEqual({ command: command2, text: 'foo' });
-        expect(values).toContainEqual({ command: command2, text: 'baz' });
+        expect(values).toContainEqual({ command: command2, text: 'foobaz' });
     });
 
     it('does not emit prefix nor handle text if logger is in raw mode', () => {
@@ -149,6 +146,26 @@ describe('#logCommandText()', () => {
         logger.logCommandText('foo', cmd);
 
         expect(logger.log).toHaveBeenCalledWith(`${chalk.reset('0-bar')} `, 'foo', cmd);
+    });
+
+    it.each(['echo $$', "grep $'foo' bar", 'echo $&', 'echo {time}'])(
+        'logs with templated prefixFormat using command line %j as is',
+        (commandLine) => {
+            const { logger } = createLogger({ prefixFormat: '<{command}>', commandLength: 20 });
+            const cmd = new FakeCommand('bar', commandLine);
+            logger.logCommandText('foo', cmd);
+
+            const prefix = chalk.reset(`<${commandLine}>`);
+            expect(logger.log).toHaveBeenCalledWith(`${prefix} `, 'foo', cmd);
+        },
+    );
+
+    it('keeps unknown placeholders in templated prefixFormat', () => {
+        const { logger } = createLogger({ prefixFormat: '{index}-{foo}' });
+        const cmd = new FakeCommand('bar');
+        logger.logCommandText('foo', cmd);
+
+        expect(logger.log).toHaveBeenCalledWith(`${chalk.reset('0-{foo}')} `, 'foo', cmd);
     });
 
     it('does not strip spaces from beginning or end of prefixFormat', () => {
@@ -474,6 +491,30 @@ describe('#logCommandText()', () => {
 
         expect(logger.log).not.toHaveBeenCalled();
     });
+
+    it('does nothing if command is outside the show list', () => {
+        const { logger } = createLogger({ show: ['keep'] });
+        const cmd = new FakeCommand('drop');
+        logger.logCommandText('foo', cmd);
+
+        expect(logger.log).not.toHaveBeenCalled();
+    });
+
+    it('logs when command is in the show list', () => {
+        const { logger } = createLogger({ show: ['keep'] });
+        const cmd = new FakeCommand('keep', undefined, 1);
+        logger.logCommandText('foo', cmd);
+
+        expect(logger.log).toHaveBeenCalled();
+    });
+
+    it('does nothing if command is shown but also hidden', () => {
+        const { logger } = createLogger({ show: ['abc'], hide: ['abc'] });
+        const cmd = new FakeCommand('abc');
+        logger.logCommandText('foo', cmd);
+
+        expect(logger.log).not.toHaveBeenCalled();
+    });
 });
 
 describe('#logCommandText() with color markers', () => {
@@ -718,8 +759,8 @@ describe('#toggleColors()', () => {
         logger.logGlobalEvent('baz');
 
         const texts = spy.getValues().map((value) => value.text);
-        expect(texts).toContain(`${chalk.red('[foo]')} `);
-        expect(texts).toContain(`${chalk.reset('-->')} `);
+        expect(texts).toContain(`${chalk.red('[foo]')} bar`);
+        expect(texts).toContain(`${chalk.reset('-->')} ${chalk.reset('baz')}\n`);
     });
 
     it('uses no colors when off', () => {
@@ -731,7 +772,7 @@ describe('#toggleColors()', () => {
         logger.logGlobalEvent('baz');
 
         const texts = spy.getValues().map((value) => value.text);
-        expect(texts).toContain('[foo] ');
-        expect(texts).toContain('--> ');
+        expect(texts).toContain('[foo] bar');
+        expect(texts).toContain('--> baz\n');
     });
 });

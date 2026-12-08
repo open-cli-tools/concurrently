@@ -2,6 +2,7 @@ import type { CpuInfo } from 'node:os';
 import os from 'node:os';
 import { Writable } from 'node:stream';
 
+import { subscribeSpyTo } from '@hirez_io/observer-spy';
 import { beforeEach, expect, it, Mock, MockedObject, vi } from 'vitest';
 
 import { createMockInstance } from './__fixtures__/create-mock-instance.js';
@@ -60,9 +61,8 @@ it('log output is passed to output stream if logger is specified in options', ()
     create(['foo'], { logger, outputStream });
     logger.log('foo', 'bar');
 
-    expect(outputStream.write).toHaveBeenCalledTimes(2);
-    expect(outputStream.write).toHaveBeenCalledWith('foo');
-    expect(outputStream.write).toHaveBeenCalledWith('bar');
+    expect(outputStream.write).toHaveBeenCalledTimes(1);
+    expect(outputStream.write).toHaveBeenCalledWith('foobar');
 });
 
 it('log output is not passed to output stream after it has errored', () => {
@@ -75,6 +75,21 @@ it('log output is not passed to output stream after it has errored', () => {
     logger.log('foo', 'bar');
 
     expect(outputStream.write).not.toHaveBeenCalled();
+});
+
+it('log output is emitted on the `logs` observable', () => {
+    const logger = new Logger({ hide: [] });
+    const { logs, commands } = create(['foo'], { logger });
+    const logsSpy = subscribeSpyTo(logs);
+
+    logger.log('[global] ', 'foo');
+    logger.log('[0] ', 'foo', commands[0]);
+
+    expect(logsSpy.getValues()).toEqual([
+        { command: undefined, text: '[global] foo' },
+        { command: undefined, text: '\n' },
+        { command: commands[0], text: '[0] foo' },
+    ]);
 });
 
 it('spawns commands up to configured limit at once', () => {
@@ -124,6 +139,62 @@ it('spawns commands up to percent based limit at once', () => {
     processes[1].emit('close', 1, null);
     expect(spawn).toHaveBeenCalledTimes(4);
     expect(spawn).toHaveBeenCalledWith('qux', expect.objectContaining({}));
+});
+
+it('spawns at least one command at once when percent based limit rounds to zero', () => {
+    // Mock architecture with 4 cores
+    const cpusSpy = vi.spyOn(os, 'cpus');
+    cpusSpy.mockReturnValue(
+        Array.from<CpuInfo>({ length: 4 }).fill({
+            model: 'Intel',
+            speed: 0,
+            times: { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 },
+        }),
+    );
+
+    create(['foo', 'bar', 'baz', 'qux'], { maxProcesses: '10%' });
+
+    // 10% of 4 cores rounds to 0, which should still allow 1 process
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledWith('foo', expect.objectContaining({}));
+});
+
+it('finishes without spawning commands for an already-aborted signal', async () => {
+    const abortController = new AbortController();
+    abortController.abort();
+    const { result, commands } = create(['foo', 'bar'], {
+        abortSignal: abortController.signal,
+    });
+
+    expect(spawn).not.toHaveBeenCalled();
+    expect(commands.every((command) => command.state === 'stopped')).toBe(true);
+    await expect(result).resolves.toEqual([]);
+    onFinishHooks.forEach((hook) => expect(hook).toHaveBeenCalledTimes(1));
+});
+
+it('waits for the started command when a custom spawn aborts the batch', async () => {
+    const abortController = new AbortController();
+    // A custom spawn can cancel further starts before concurrently() installs
+    // its completion listener. The process it returns must still finish.
+    vi.mocked(spawn).mockImplementationOnce(() => {
+        abortController.abort();
+        const process = createFakeProcess(0);
+        processes.push(process);
+        return process;
+    });
+    const { result } = create(['foo', 'bar'], { abortSignal: abortController.signal });
+    const settled = vi.fn();
+    void result.then(settled, settled);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(settled).not.toHaveBeenCalled();
+    onFinishHooks.forEach((hook) => expect(hook).not.toHaveBeenCalled());
+
+    processes[0].emit('close', 0, null);
+
+    await expect(result).resolves.toEqual([expect.objectContaining({ index: 0, exitCode: 0 })]);
+    onFinishHooks.forEach((hook) => expect(hook).toHaveBeenCalledTimes(1));
 });
 
 it('does not spawn further commands on abort signal aborted', () => {
@@ -353,9 +424,50 @@ it('uses hide from options for each command', () => {
     );
 });
 
+it('uses show from options for each command', () => {
+    create([{ command: 'echo' }, 'kill'], {
+        show: [0],
+    });
+
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(spawn).toHaveBeenCalledWith(
+        'echo',
+        expect.objectContaining({
+            stdio: ['pipe', 'pipe', 'pipe'],
+        }),
+    );
+    expect(spawn).toHaveBeenCalledWith(
+        'kill',
+        expect.objectContaining({
+            stdio: ['pipe', 'ignore', 'ignore'],
+        }),
+    );
+});
+
 it('hides output for commands even if raw option is on', () => {
     create([{ command: 'echo' }, 'kill'], {
         hide: [1],
+        raw: true,
+    });
+
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(spawn).toHaveBeenCalledWith(
+        'echo',
+        expect.objectContaining({
+            stdio: ['inherit', 'inherit', 'inherit'],
+        }),
+    );
+    expect(spawn).toHaveBeenCalledWith(
+        'kill',
+        expect.objectContaining({
+            stdio: ['pipe', 'ignore', 'ignore'],
+        }),
+    );
+});
+
+it('shows only selected commands even if raw option is on', () => {
+    create([{ command: 'echo' }, 'kill'], {
+        show: [0],
         raw: true,
     });
 
