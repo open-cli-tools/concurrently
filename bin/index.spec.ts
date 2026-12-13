@@ -1,7 +1,9 @@
 import { execSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { setTimeout } from 'node:timers/promises';
 
 import { subscribeSpyTo } from '@hirez_io/observer-spy';
 import { sendCtrlC, spawnWithWrapper } from 'ctrlc-wrapper';
@@ -309,6 +311,52 @@ describe('--group', () => {
             expect.stringContaining('baz'),
         ]);
     });
+
+    it.each([0, 1])(
+        'flushes grouped output to a slow pipe before exiting with %s',
+        async (code) => {
+            // writableHighWaterMark is only Node's buffer (64KiB by default); the OS pipe
+            // between processes holds more (often another ~64KiB on Linux, varies on Win/macOS).
+            // exitProcess also runs after command teardown, so a slow reader may drain a
+            // barely-over-HWM write before we exit. Use several multiples so CI still has
+            // queued stdout to flush — https://nodejs.org/api/stream.html#buffering
+            const size = 8 * process.stdout.writableHighWaterMark;
+            const child = spawn(
+                process.execPath,
+                [
+                    concurrentlyBin,
+                    '--group',
+                    '--hide',
+                    '0',
+                    '--prefix',
+                    'none',
+                    '--no-color',
+                    'echo first',
+                    `node -e "process.stdout.write(Buffer.alloc(${size}, 'x')); process.exitCode = ${code}"`,
+                ],
+                { stdio: ['ignore', 'pipe', 'inherit'], timeout: 10_000, killSignal: 'SIGKILL' },
+            );
+            const readSlowly = async () => {
+                let bytes = 0;
+                for await (const chunk of child.stdout) {
+                    bytes += chunk.length;
+                    // Pause so we stay slower than the writer; 5ms isn't special — any small
+                    // delay builds pipe backpressure (without it, we drain as fast as it writes).
+                    await setTimeout(5);
+                }
+                return bytes;
+            };
+            const [[exitCode, signal], bytes] = await Promise.all([
+                once(child, 'close'),
+                readSlowly(),
+            ]);
+
+            expect({ exitCode, signal }).toEqual({ exitCode: code, signal: null });
+            // Exit logs may trail the payload; truncation drops far more than that.
+            expect(bytes).toBeGreaterThanOrEqual(size);
+        },
+        15_000,
+    );
 });
 
 describe('--names', () => {

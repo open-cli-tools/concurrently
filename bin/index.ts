@@ -245,7 +245,12 @@ if (!commands.length) {
 const restoreCodepage = args.raw ? () => {} : ensureUtf8Codepage();
 const exitProcess = (code: number) => {
     restoreCodepage();
-    process.exit(code);
+    if (!args.raw && process.stdout.writableLength > 0) {
+        // An empty write's callback runs after the queued output has been written or failed.
+        process.stdout.write('', () => process.exit(code));
+    } else {
+        process.exit(code);
+    }
 };
 
 try {
