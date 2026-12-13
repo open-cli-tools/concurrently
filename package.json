@@ -41,9 +41,9 @@
   },
   "scripts": {
     "build": "tsc --build",
-    "postbuild": "chmod +x dist/bin/index.js",
+    "postbuild": "node -e \"require('node:fs').chmodSync('dist/bin/index.js', 0o755)\"",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --check '**/*.{json,y?(a)ml,md}'",
+    "format": "prettier --check \"**/*.{json,y?(a)ml,md}\"",
     "lint": "eslint",
     "prepublishOnly": "safe-publish-latest && pnpm run build",
     "test": "vitest --project unit",
