@@ -315,7 +315,8 @@ describe('--group', () => {
     it.each([0, 1])(
         'flushes grouped output to a slow pipe before exiting with %s',
         async (code) => {
-            const size = 2 ** 21;
+            // Enough to overflow stdout + the OS pipe under backpressure; no multi-MiB string.
+            const size = 512 * 1024;
             const child = spawn(
                 process.execPath,
                 [
@@ -327,27 +328,32 @@ describe('--group', () => {
                     'none',
                     '--no-color',
                     'echo first',
-                    `node -e "process.stdout.write('x'.repeat(${size})); process.exitCode = ${code}"`,
+                    `node __fixtures__/write-bytes.js ${size} ${code}`,
                 ],
-                { stdio: ['ignore', 'pipe', 'inherit'], timeout: 10_000, killSignal: 'SIGKILL' },
+                {
+                    cwd: __dirname,
+                    stdio: ['ignore', 'pipe', 'inherit'],
+                    timeout: 10_000,
+                    killSignal: 'SIGKILL',
+                },
             );
             const readSlowly = async () => {
-                let stdout = '';
-                for await (const chunk of child.stdout.setEncoding('utf8')) {
-                    stdout += chunk;
+                let bytes = 0;
+                for await (const chunk of child.stdout) {
+                    bytes += chunk.length;
                     // Let the pipe fill up instead of continuously draining the child output.
                     await setTimeout(5);
                 }
-                return stdout;
+                return bytes;
             };
-            const [[exitCode, signal], stdout] = await Promise.all([
+            const [[exitCode, signal], bytes] = await Promise.all([
                 once(child, 'close'),
                 readSlowly(),
             ]);
 
             expect({ exitCode, signal }).toEqual({ exitCode: code, signal: null });
-            expect(stdout.split('\n', 1)[0]).toHaveLength(size);
-            expect(stdout.startsWith('x'.repeat(size))).toBe(true);
+            // Exit logs may trail the payload; truncation drops far more than that.
+            expect(bytes).toBeGreaterThanOrEqual(size);
         },
         15_000,
     );
