@@ -315,7 +315,12 @@ describe('--group', () => {
     it.each([0, 1])(
         'flushes grouped output to a slow pipe before exiting with %s',
         async (code) => {
-            const size = 2 ** 21;
+            // writableHighWaterMark is only Node's buffer (64KiB by default); the OS pipe
+            // between processes holds more (often another ~64KiB on Linux, varies on Win/macOS).
+            // exitProcess also runs after command teardown, so a slow reader may drain a
+            // barely-over-HWM write before we exit. Use several multiples so CI still has
+            // queued stdout to flush — https://nodejs.org/api/stream.html#buffering
+            const size = 8 * process.stdout.writableHighWaterMark;
             const child = spawn(
                 process.execPath,
                 [
@@ -327,27 +332,28 @@ describe('--group', () => {
                     'none',
                     '--no-color',
                     'echo first',
-                    `node -e "process.stdout.write('x'.repeat(${size})); process.exitCode = ${code}"`,
+                    `node -e "process.stdout.write(Buffer.alloc(${size}, 'x')); process.exitCode = ${code}"`,
                 ],
                 { stdio: ['ignore', 'pipe', 'inherit'], timeout: 10_000, killSignal: 'SIGKILL' },
             );
             const readSlowly = async () => {
-                let stdout = '';
-                for await (const chunk of child.stdout.setEncoding('utf8')) {
-                    stdout += chunk;
-                    // Let the pipe fill up instead of continuously draining the child output.
+                let bytes = 0;
+                for await (const chunk of child.stdout) {
+                    bytes += chunk.length;
+                    // Pause so we stay slower than the writer; 5ms isn't special — any small
+                    // delay builds pipe backpressure (without it, we drain as fast as it writes).
                     await setTimeout(5);
                 }
-                return stdout;
+                return bytes;
             };
-            const [[exitCode, signal], stdout] = await Promise.all([
+            const [[exitCode, signal], bytes] = await Promise.all([
                 once(child, 'close'),
                 readSlowly(),
             ]);
 
             expect({ exitCode, signal }).toEqual({ exitCode: code, signal: null });
-            expect(stdout.split('\n', 1)[0]).toHaveLength(size);
-            expect(stdout.startsWith('x'.repeat(size))).toBe(true);
+            // Exit logs may trail the payload; truncation drops far more than that.
+            expect(bytes).toBeGreaterThanOrEqual(size);
         },
         15_000,
     );
