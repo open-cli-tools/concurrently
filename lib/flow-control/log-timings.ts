@@ -1,8 +1,5 @@
 import assert from 'node:assert';
 
-import Rx from 'rxjs';
-import { bufferCount, combineLatestWith, take } from 'rxjs/operators';
-
 import { CloseEvent, Command } from '../command.js';
 import { DateFormatter } from '../date-format.js';
 import * as defaults from '../defaults.js';
@@ -94,14 +91,22 @@ export class LogTimings implements FlowController {
         });
 
         // overall summary timings
-        const closeStreams = commands.map((command) => command.close);
-        const finished = new Rx.Subject<void>();
-        const allProcessesClosed = Rx.merge(...closeStreams).pipe(
-            bufferCount(closeStreams.length),
-            take(1),
-            combineLatestWith(finished),
-        );
-        allProcessesClosed.subscribe(([exitInfos]) => this.printExitInfoTimingTable(exitInfos));
-        return { commands, onFinish: () => finished.next() };
+        // Commands that never started (e.g. aborted by --kill-others) have no close event.
+        const closeEvents = new Map<Command, CloseEvent>();
+        const erroredCommands = new Set<Command>();
+        commands.forEach((command) => {
+            command.close.subscribe((event) => closeEvents.set(command, event));
+            command.error.subscribe(() => erroredCommands.add(command));
+        });
+
+        const onFinish = () => {
+            const erroredWithoutClose = [...erroredCommands].some(
+                (command) => !closeEvents.has(command),
+            );
+            if (closeEvents.size > 0 && !erroredWithoutClose) {
+                this.printExitInfoTimingTable([...closeEvents.values()]);
+            }
+        };
+        return { commands, onFinish };
     }
 }
