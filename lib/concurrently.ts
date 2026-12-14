@@ -181,7 +181,7 @@ export function concurrently(
 
     const prefixColorSelector = new PrefixColorSelector(options.prefixColors || []);
 
-    const commandParsers: CommandParser[] = [new ExpandShortcut(), new ExpandWildcard()];
+    const commandParsers: CommandParser[] = [new ExpandShortcut(), new ExpandWildcard(options.cwd)];
 
     if (options.additionalArguments) {
         commandParsers.push(new ExpandArguments(options.additionalArguments));
