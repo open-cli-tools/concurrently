@@ -1,4 +1,5 @@
 import fs, { PathOrFileDescriptor } from 'node:fs';
+import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
@@ -17,7 +18,7 @@ const createCommandInfo = (command: string): CommandInfo => ({
 beforeEach(() => {
     readDeno = vi.fn();
     readPackage = vi.fn();
-    parser = new ExpandWildcard(readDeno, readPackage);
+    parser = new ExpandWildcard(undefined, readDeno, readPackage);
 });
 
 afterEach(() => {
@@ -91,6 +92,26 @@ describe('#readDeno()', () => {
         expect(() => ExpandWildcard.readDeno()).not.toThrow();
         expect(ExpandWildcard.readDeno()).toEqual({});
     });
+
+    it('reads deno.json from the given directory', () => {
+        const expectedDeno = {
+            name: 'deno',
+            version: '1.14.0',
+        };
+        const denoPath = path.join('sub', 'deno.json');
+        vi.spyOn(fs, 'existsSync').mockImplementation((path: PathOrFileDescriptor) => {
+            return path === denoPath;
+        });
+        vi.spyOn(fs, 'readFileSync').mockImplementation((path: PathOrFileDescriptor) => {
+            if (path === denoPath) {
+                return JSON.stringify(expectedDeno);
+            }
+            return '';
+        });
+
+        const actualReadDeno = ExpandWildcard.readDeno('sub');
+        expect(actualReadDeno).toEqual(expectedDeno);
+    });
 });
 
 describe('#readPackage()', () => {
@@ -120,6 +141,26 @@ describe('#readPackage()', () => {
 
         expect(() => ExpandWildcard.readPackage()).not.toThrow();
         expect(ExpandWildcard.readPackage()).toEqual({});
+    });
+
+    it('reads package.json from the given directory', () => {
+        const expectedPackage = {
+            name: 'concurrently',
+            version: '6.4.0',
+        };
+        const packagePath = path.join('sub', 'package.json');
+        vi.spyOn(fs, 'existsSync').mockImplementation((path: PathOrFileDescriptor) => {
+            return path === packagePath;
+        });
+        vi.spyOn(fs, 'readFileSync').mockImplementation((path: PathOrFileDescriptor) => {
+            if (path === packagePath) {
+                return JSON.stringify(expectedPackage);
+            }
+            return '';
+        });
+
+        const actualReadPackage = ExpandWildcard.readPackage('sub');
+        expect(actualReadPackage).toEqual(expectedPackage);
     });
 
     it('can read package.json5', () => {
@@ -280,6 +321,36 @@ describe.each(['npm run', 'yarn run', 'pnpm run', 'bun run', 'node --run'])(
             expect(readPackage).toHaveBeenCalledTimes(1);
         });
 
+        it("reads scripts from the command's cwd", () => {
+            readPackage.mockReturnValue({});
+
+            parser.parse({ ...createCommandInfo(`${command} foo-*`), cwd: 'sub' });
+
+            expect(readPackage).toHaveBeenCalledWith('sub');
+        });
+
+        it('reads scripts from the default cwd if the command has none', () => {
+            readPackage.mockReturnValue({});
+            parser = new ExpandWildcard('base', readDeno, readPackage);
+
+            parser.parse(createCommandInfo(`${command} foo-*`));
+            parser.parse({ ...createCommandInfo(`${command} foo-*`), cwd: 'sub' });
+
+            expect(readPackage).toHaveBeenCalledTimes(2);
+            expect(readPackage).toHaveBeenNthCalledWith(1, 'base');
+            expect(readPackage).toHaveBeenNthCalledWith(2, 'sub');
+        });
+
+        it('caches scripts per directory', () => {
+            readPackage.mockReturnValue({});
+
+            parser.parse({ ...createCommandInfo(`${command} foo-*`), cwd: 'a' });
+            parser.parse({ ...createCommandInfo(`${command} foo-*`), cwd: 'b' });
+            parser.parse({ ...createCommandInfo(`${command} foo-*`), cwd: 'a' });
+
+            expect(readPackage).toHaveBeenCalledTimes(2);
+        });
+
         it("doesn't read Deno config", () => {
             readPackage.mockReturnValue({});
 
@@ -412,5 +483,16 @@ describe(`with a 'deno task' prefix`, () => {
 
         expect(readDeno).toHaveBeenCalledTimes(1);
         expect(readPackage).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads tasks and scripts from each command's cwd", () => {
+        readDeno.mockReturnValue({});
+        readPackage.mockReturnValue({});
+
+        parser.parse({ ...createCommandInfo(`deno task foo-*`), cwd: 'a' });
+        parser.parse({ ...createCommandInfo(`deno task foo-*`), cwd: 'b' });
+
+        expect(readDeno.mock.calls).toEqual([['a'], ['b']]);
+        expect(readPackage.mock.calls).toEqual([['a'], ['b']]);
     });
 });
