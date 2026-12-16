@@ -58,7 +58,7 @@ export class InputHandler implements FlowController {
             }
         }
 
-        Rx.fromEvent(inputStream, 'data')
+        const inputSubscription = Rx.fromEvent(inputStream, 'data')
             .pipe(map((data) => String(data)))
             .subscribe((data) => {
                 const dataParts = data.split(/:(.+)/s);
@@ -88,6 +88,7 @@ export class InputHandler implements FlowController {
         return {
             commands,
             onFinish: () => {
+                inputSubscription.unsubscribe();
                 if (this.pauseInputStreamOnFinish) {
                     // https://github.com/kimmobrunfeldt/concurrently/issues/252
                     inputStream.pause();
