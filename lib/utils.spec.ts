@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { castArray, escapeRegExp, shouldHideCommand, splitOutsideParens } from './utils.js';
+import {
+    castArray,
+    escapeRegExp,
+    isCommandRaw,
+    shouldHideCommand,
+    splitOutsideParens,
+} from './utils.js';
 
 describe('#escapeRegExp()', () => {
     it('escapes all RegExp chars', () => {
@@ -93,5 +99,19 @@ describe('#shouldHideCommand()', () => {
         expect(shouldHideCommand({ name: 'foo', index: 0 }, [1], [0, 1])).toBe(false);
         expect(shouldHideCommand({ name: 'bar', index: 1 }, [1], [0, 1])).toBe(true);
         expect(shouldHideCommand({ name: 'baz', index: 2 }, [1], [0, 1])).toBe(true);
+    });
+});
+
+describe('#isCommandRaw()', () => {
+    it('returns boolean value when raw is boolean or omitted', () => {
+        expect(isCommandRaw({ name: 'foo', index: 0 })).toBe(false);
+        expect(isCommandRaw({ name: 'foo', index: 0 }, false)).toBe(false);
+        expect(isCommandRaw({ name: 'foo', index: 0 }, true)).toBe(true);
+    });
+
+    it('matches commands by index or name when raw is an identifier list', () => {
+        expect(isCommandRaw({ name: 'foo', index: 0 }, [0, 'bar'])).toBe(true);
+        expect(isCommandRaw({ name: 'bar', index: 1 }, [0, 'bar'])).toBe(true);
+        expect(isCommandRaw({ name: 'baz', index: 2 }, [0, 'bar'])).toBe(false);
     });
 });

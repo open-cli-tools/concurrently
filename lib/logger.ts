@@ -4,7 +4,7 @@ import Rx from 'rxjs';
 import { Command, CommandIdentifier } from './command.js';
 import { DateFormatter } from './date-format.js';
 import * as defaults from './defaults.js';
-import { shouldHideCommand, splitOutsideParens } from './utils.js';
+import { isCommandRaw, shouldHideCommand, splitOutsideParens } from './utils.js';
 
 const defaultChalk = chalk;
 const noColorChalk = new Chalk({ level: 0 });
@@ -85,7 +85,7 @@ export interface LoggerOutput {
 export class Logger {
     private readonly hide: CommandIdentifier[];
     private readonly show: CommandIdentifier[];
-    private readonly raw: boolean;
+    private readonly raw: boolean | string[];
     private readonly prefixFormat?: string;
     private readonly commandLength: number;
     private readonly dateFormatter: DateFormatter;
@@ -130,9 +130,9 @@ export class Logger {
 
         /**
          * Whether output should be formatted to include prefixes and whether "event" logs will be
-         * logged.
+         * logged, or which commands should be logged in raw mode.
          */
-        raw?: boolean;
+        raw?: boolean | CommandIdentifier[];
 
         /**
          * The prefix format to use when logging a command's output.
@@ -153,7 +153,7 @@ export class Logger {
     }) {
         this.hide = (hide || []).map(String);
         this.show = (show || []).map(String);
-        this.raw = raw;
+        this.raw = typeof raw === 'boolean' ? raw : raw.map(String);
         this.prefixFormat = prefixFormat;
         this.commandLength = commandLength || defaults.prefixLength;
         this.dateFormatter = new DateFormatter(timestampFormat || defaults.timestampFormat);
@@ -265,13 +265,21 @@ export class Logger {
         return output;
     }
 
+    private isRawCommand(command?: Command): boolean {
+        if (!command) {
+            return this.raw === true;
+        }
+
+        return command.raw ?? isCommandRaw(command, this.raw);
+    }
+
     /**
      * Logs an event for a command (e.g. start, stop).
      *
-     * If raw mode is on, then nothing is logged.
+     * If raw mode is on for this command, then nothing is logged.
      */
     logCommandEvent(text: string, command: Command) {
-        if (this.raw) {
+        if (this.isRawCommand(command)) {
             return;
         }
 
@@ -300,7 +308,7 @@ export class Logger {
      * If raw mode is on, then nothing is logged.
      */
     logGlobalEvent(text: string) {
-        if (this.raw) {
+        if (this.raw === true) {
             return;
         }
 
@@ -314,7 +322,7 @@ export class Logger {
      */
     logTable(tableContents: Record<string, unknown>[]) {
         // For now, can only print array tables with some content.
-        if (this.raw || !Array.isArray(tableContents) || !tableContents.length) {
+        if (this.raw === true || !Array.isArray(tableContents) || !tableContents.length) {
             return;
         }
 
@@ -369,7 +377,7 @@ export class Logger {
     }
 
     log(prefix: string, text: string, command?: Command) {
-        if (this.raw) {
+        if (this.isRawCommand(command)) {
             return this.emit(command, text);
         }
 

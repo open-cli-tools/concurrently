@@ -68,6 +68,20 @@ describe('#log()', () => {
         expect(values).toHaveLength(1);
         expect(values[0]).toEqual({ command: undefined, text: 'bar\nbaz\n' });
     });
+
+    it('skips prefix only for targeted raw commands when raw is an identifier list', () => {
+        const { logger, spy } = createLogger({ raw: ['foo', 1] });
+        const rawCmd = new FakeCommand('foo', 'echo foo', 0);
+        const pipedCmd = new FakeCommand('bar', 'echo bar', 2);
+
+        logger.log('prefix ', 'raw text\n', rawCmd);
+        logger.log('prefix ', 'prefixed text\n', pipedCmd);
+
+        expect(spy.getValues()).toEqual([
+            { command: rawCmd, text: 'raw text\n' },
+            { command: pipedCmd, text: 'prefix prefixed text\n' },
+        ]);
+    });
 });
 
 describe('#logGlobalEvent()', () => {
@@ -596,6 +610,37 @@ describe('#logCommandEvent()', () => {
         logger.logCommandEvent('foo', new FakeCommand());
 
         expect(logger.log).not.toHaveBeenCalled();
+    });
+
+    it('suppresses events only for targeted commands when raw is an identifier list', () => {
+        const { logger } = createLogger({ raw: ['rawCmd', 2] });
+        const rawByName = new FakeCommand('rawCmd', 'echo 0', 0);
+        const normalCmd = new FakeCommand('normalCmd', 'echo 1', 1);
+        const rawByIndex = new FakeCommand('other', 'echo 2', 2);
+
+        logger.logCommandEvent('ignored', rawByName);
+        logger.logCommandEvent('logged', normalCmd);
+        logger.logCommandEvent('ignored2', rawByIndex);
+
+        expect(logger.log).toHaveBeenCalledTimes(1);
+        expect(logger.log).toHaveBeenCalledWith(
+            `${chalk.reset('[normalCmd]')} `,
+            `${chalk.reset('logged')}\n`,
+            normalCmd,
+        );
+    });
+
+    it('respects per-command raw override in logger events', () => {
+        const { logger } = createLogger({ raw: true });
+        const nonRawCmd = new FakeCommand('foo', 'echo 0', 0, { raw: false });
+
+        logger.logCommandEvent('shown', nonRawCmd);
+
+        expect(logger.log).toHaveBeenCalledWith(
+            `${chalk.reset('[foo]')} `,
+            `${chalk.reset('shown')}\n`,
+            nonRawCmd,
+        );
     });
 
     it('does nothing if command is hidden by name', () => {

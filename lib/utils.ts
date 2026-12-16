@@ -15,25 +15,42 @@ export function escapeRegExp(str: string) {
  * When both lists are set, a command is visible only if it is in `show` and not
  * in `hide`.
  */
+function matchesCommandIdentifier(
+    command: { name: string; index: number },
+    ids: readonly CommandIdentifier[],
+): boolean {
+    const normalized = ids.map(String);
+    return normalized.includes(command.name) || normalized.includes(String(command.index));
+}
+
 export function shouldHideCommand(
     command: { name: string; index: number },
     hide: readonly CommandIdentifier[] = [],
     show: readonly CommandIdentifier[] = [],
 ): boolean {
-    const matches = (ids: readonly CommandIdentifier[]) => {
-        const normalized = ids.map(String);
-        return normalized.includes(command.name) || normalized.includes(String(command.index));
-    };
-
-    if (matches(hide)) {
+    if (matchesCommandIdentifier(command, hide)) {
         return true;
     }
 
-    if (show.length > 0 && !matches(show)) {
+    if (show.length > 0 && !matchesCommandIdentifier(command, show)) {
         return true;
     }
 
     return false;
+}
+
+/**
+ * Determines whether a command should run in raw mode given a global `raw` option.
+ */
+export function isCommandRaw(
+    command: { name: string; index: number },
+    raw: boolean | readonly CommandIdentifier[] = false,
+): boolean {
+    if (typeof raw === 'boolean') {
+        return raw;
+    }
+
+    return matchesCommandIdentifier(command, raw);
 }
 
 type CastArrayResult<T> = T extends undefined | null ? never[] : T extends unknown[] ? T : T[];
