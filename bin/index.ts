@@ -9,13 +9,16 @@ import { concurrently } from '../lib/index.js';
 import { castArray, splitOutsideParens } from '../lib/utils.js';
 import { ensureUtf8Codepage } from './console-codepage.js';
 import { normalizeCliCommand } from './normalize-cli-command.js';
+import { extractRawOption } from './parse-raw-option.js';
 import { readPackageJson } from './read-package-json.js';
 
 const version = String(readPackageJson().version);
 const epilogue = `For documentation and more examples, visit:\nhttps://github.com/open-cli-tools/concurrently/tree/v${version}/docs`;
 
+const { argv, raw } = extractRawOption(hideBin(process.argv));
+
 // Clean-up arguments (yargs expects only the arguments after the program name)
-const program = yargs(hideBin(process.argv))
+const program = yargs(argv)
     .parserConfiguration({
         // Avoids options that can be specified multiple times from requiring a `--` to pass commands
         'greedy-arrays': false,
@@ -65,8 +68,8 @@ const program = yargs(hideBin(process.argv))
             alias: 'r',
             describe:
                 'Output only raw output of processes, disables prettifying ' +
-                'and concurrently coloring.',
-            type: 'boolean',
+                'and concurrently coloring. Accepts optional comma-separated ' +
+                'command names or indices to enable raw mode only for matching commands.',
         },
         // This one is provided for free. Chalk reads this itself and removes colors.
         // https://www.npmjs.com/package/chalk#supportscolor
@@ -242,10 +245,11 @@ if (!commands.length) {
 // Piped output on Windows uses the console's active codepage, which may not be UTF-8 -- see
 // open-cli-tools/concurrently#302. Raw mode inherits the real console directly instead of piping
 // through concurrently, so it isn't affected and doesn't need this.
-const restoreCodepage = args.raw ? () => {} : ensureUtf8Codepage();
+const isGlobalRaw = raw === true;
+const restoreCodepage = isGlobalRaw ? () => {} : ensureUtf8Codepage();
 const exitProcess = (code: number) => {
     restoreCodepage();
-    if (!args.raw && process.stdout.writableLength > 0) {
+    if (!isGlobalRaw && process.stdout.writableLength > 0) {
         // An empty write's callback runs after the queued output has been written or failed.
         process.stdout.write('', () => process.exit(code));
     } else {
@@ -270,7 +274,7 @@ try {
             killSignal: args.killSignal,
             killTimeout: args.killTimeout,
             maxProcesses: args.maxProcesses,
-            raw: args.raw,
+            raw,
             hide: args.hide.split(','),
             show: args.show.split(','),
             group: args.group,

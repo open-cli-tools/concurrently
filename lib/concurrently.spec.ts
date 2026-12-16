@@ -404,6 +404,58 @@ it('uses overridden raw option for each command if specified', () => {
     );
 });
 
+it('uses raw identifier list from options by index or name', () => {
+    create([{ command: 'echo', name: 'first' }, { command: 'kill', name: 'second' }, 'pwd'], {
+        raw: ['second', 2],
+    });
+
+    expect(spawn).toHaveBeenCalledTimes(3);
+    expect(spawn).toHaveBeenCalledWith(
+        'echo',
+        expect.objectContaining({
+            stdio: ['pipe', 'pipe', 'pipe'],
+        }),
+    );
+    expect(spawn).toHaveBeenCalledWith(
+        'kill',
+        expect.objectContaining({
+            stdio: ['inherit', 'inherit', 'inherit'],
+        }),
+    );
+    expect(spawn).toHaveBeenCalledWith(
+        'pwd',
+        expect.objectContaining({
+            stdio: ['inherit', 'inherit', 'inherit'],
+        }),
+    );
+});
+
+it('allows per-command raw override when command is listed in raw option', () => {
+    create(
+        [
+            { command: 'echo', name: 'first', raw: false },
+            { command: 'kill', name: 'second' },
+        ],
+        {
+            raw: ['first', 'second'],
+        },
+    );
+
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(spawn).toHaveBeenCalledWith(
+        'echo',
+        expect.objectContaining({
+            stdio: ['pipe', 'pipe', 'pipe'],
+        }),
+    );
+    expect(spawn).toHaveBeenCalledWith(
+        'kill',
+        expect.objectContaining({
+            stdio: ['inherit', 'inherit', 'inherit'],
+        }),
+    );
+});
+
 it('uses hide from options for each command', () => {
     create([{ command: 'echo' }, 'kill'], {
         hide: [1],

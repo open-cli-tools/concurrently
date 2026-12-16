@@ -58,9 +58,10 @@ export type ConcurrentlyOptions = Omit<
     padPrefix?: boolean;
 
     /**
-     * Whether output should be formatted to include prefixes and whether "event" logs will be logged.
+     * Whether output should be formatted to include prefixes and whether "event" logs will be logged,
+     * or which commands should run in raw mode.
      */
-    raw?: boolean;
+    raw?: boolean | CommandIdentifier | CommandIdentifier[];
 
     /**
      * Date format used when logging date/time.
@@ -153,6 +154,10 @@ export function concurrently(
     // Same filter applies to `--show`.
     const hide = castArray(options.hide).filter((id) => id || id === 0);
     const show = castArray(options.show).filter((id) => id || id === 0);
+    const raw =
+        typeof options.raw === 'boolean' || options.raw === undefined
+            ? options.raw
+            : castArray(options.raw).filter((id) => id || id === 0);
     const logger =
         options.logger ||
         new Logger({
@@ -160,7 +165,7 @@ export function concurrently(
             show,
             prefixFormat: options.prefix,
             commandLength: options.prefixLength,
-            raw: options.raw,
+            raw,
             timestampFormat: options.timestampFormat,
         });
 
@@ -174,7 +179,7 @@ export function concurrently(
     const spawn = createSpawn(options.shell);
     return createConcurrently(commands, {
         maxProcesses: options.maxProcesses,
-        raw: options.raw,
+        raw,
         successCondition: options.successCondition,
         cwd: options.cwd,
         spawn,

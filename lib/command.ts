@@ -145,6 +145,9 @@ export class Command implements CommandInfo {
     /** @inheritdoc */
     readonly ipc?: number;
 
+    /** @inheritdoc */
+    readonly raw?: boolean;
+
     readonly close = new Rx.Subject<CloseEvent>();
     readonly error = new Rx.Subject<unknown>();
     readonly stdout = new Rx.Subject<Buffer>();
@@ -175,7 +178,7 @@ export class Command implements CommandInfo {
     state: CommandState = 'stopped';
 
     constructor(
-        { index, name, command, prefixColor, env, cwd, ipc }: CommandInfo & { index: number },
+        { index, name, command, prefixColor, env, cwd, ipc, raw }: CommandInfo & { index: number },
         spawnOpts: SpawnOptions,
         spawn: SpawnCommand,
         killProcess: KillProcess,
@@ -187,6 +190,7 @@ export class Command implements CommandInfo {
         this.env = env || {};
         this.cwd = cwd;
         this.ipc = ipc;
+        this.raw = raw;
         this.killProcess = killProcess;
         this.spawn = spawn;
         this.spawnOpts = spawnOpts;
