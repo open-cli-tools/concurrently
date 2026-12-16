@@ -222,6 +222,28 @@ describe('does not log any extra output', () => {
         expect(lines).toContainEqual(expect.stringContaining('foo'));
         expect(lines).toContainEqual(expect.stringContaining('bar'));
     });
+
+    it('supports enabling raw output per command by index or name', async () => {
+        const lines = await run('-n foo,bar --raw foo "echo hello" "echo world"').getLogLines();
+
+        expect(lines).toContainEqual(expect.stringMatching(/^hello$/));
+        expect(lines).not.toContainEqual(expect.stringContaining('[foo]'));
+        expect(lines).toContainEqual(expect.stringContaining('[bar] world'));
+        expect(lines).toContainEqual(
+            expect.stringMatching(/\[bar\] echo world exited with code 0/),
+        );
+    });
+
+    it('supports comma-separated raw indices with = syntax', async () => {
+        const lines = await run('--raw=0,2 "echo one" "echo two" "echo three"').getLogLines();
+
+        expect(lines).toContainEqual(expect.stringMatching(/^one$/));
+        expect(lines).toContainEqual(expect.stringMatching(/^three$/));
+        expect(lines).not.toContainEqual(expect.stringContaining('[0]'));
+        expect(lines).not.toContainEqual(expect.stringContaining('[2]'));
+        expect(lines).toContainEqual(expect.stringContaining('[1] two'));
+        expect(lines).toContainEqual(expect.stringMatching(/\[1\] echo two exited with code 0/));
+    });
 });
 
 describe('--hide', () => {

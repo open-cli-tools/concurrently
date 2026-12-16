@@ -23,7 +23,7 @@ import { Logger, LoggerOutput } from './logger.js';
 import { OutputWriter } from './output-writer.js';
 import { PrefixColorSelector } from './prefix-color-selector.js';
 import { createSpawn, getSpawnOpts } from './spawn.js';
-import { castArray, shouldHideCommand } from './utils.js';
+import { castArray, isCommandRaw, shouldHideCommand } from './utils.js';
 
 const defaults: ConcurrentlyOptions = {
     spawn: createSpawn(),
@@ -105,10 +105,10 @@ export interface ConcurrentlyOptions {
     maxProcesses?: number | string;
 
     /**
-     * Whether commands should be spawned in raw mode.
+     * Whether commands (all or matching identifiers) should be spawned in raw mode.
      * Defaults to false.
      */
-    raw?: boolean;
+    raw?: boolean | readonly CommandIdentifier[];
 
     /**
      * Which commands should have their output hidden.
@@ -202,7 +202,11 @@ export function concurrently(
                 },
                 getSpawnOpts({
                     ipc: command.ipc,
-                    stdio: hidden ? 'hidden' : (command.raw ?? options.raw) ? 'raw' : 'normal',
+                    stdio: hidden
+                        ? 'hidden'
+                        : (command.raw ?? isCommandRaw({ name: command.name, index }, options.raw))
+                          ? 'raw'
+                          : 'normal',
                     env: command.env,
                     cwd: command.cwd || options.cwd,
                 }),
