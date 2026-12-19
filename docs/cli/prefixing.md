@@ -12,6 +12,8 @@ $ concurrently 'echo Hello there' "echo 'General Kenobi!'"
 [1] echo 'General Kenobi!' exited with code 0
 ```
 
+When a command uses a carriage return (`\r`) to rewrite its current line, concurrently prints the prefix again. Use `--raw` to leave the output unchanged.
+
 If you've given the commands names, they are used instead:
 
 ```bash

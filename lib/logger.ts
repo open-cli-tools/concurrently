@@ -381,11 +381,19 @@ export class Logger {
             this.emit(this.lastWrite.command, '\n');
         }
 
+        // A carriage return starts a rewrite, unless the next chunk completes a CRLF.
+        const atStartOfLine =
+            !this.lastWrite ||
+            this.lastWrite.char === '\n' ||
+            (this.lastWrite.char === '\r' && !text.startsWith('\n'));
+        // A lone initial CR might be the first chunk of a CRLF.
+        const startsWithRewrite = /^\r[^\n]/.test(text);
         const textToWrite =
-            // Clean lines should emit a prefix
-            (!this.lastWrite || this.lastWrite.char === '\n' ? prefix : '') +
-            // Make sure to emit a prefix at each line break
-            text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
+            (atStartOfLine && !startsWithRewrite ? prefix : '') +
+            text.replaceAll(
+                /\r\n|\r|\n/g,
+                (lineBreak, i) => lineBreak + (text[i + lineBreak.length] ? prefix : ''),
+            );
         this.emit(command, textToWrite);
     }
 
