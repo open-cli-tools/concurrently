@@ -29,12 +29,17 @@ function applySegment(color: ChalkInstance, segment: string): ChalkInstance | un
             const t = a.trim();
             return /^\d+$/.test(t) ? parseInt(t, 10) : t;
         });
+        // RGB and ANSI 256 colors take a fixed number of integers between 0 and 255.
+        const isByteList = (length: number) =>
+            args.length === length && args.every((arg) => typeof arg === 'number' && arg <= 255);
 
         // Explicit function calls for known chalk color functions
         switch (fnName) {
             case 'rgb':
+                if (!isByteList(3)) return undefined;
                 return color.rgb(args[0] as number, args[1] as number, args[2] as number);
             case 'bgRgb':
+                if (!isByteList(3)) return undefined;
                 return color.bgRgb(args[0] as number, args[1] as number, args[2] as number);
             case 'hex':
                 if (!HEX_PATTERN.test(args[0] as string)) return undefined;
@@ -43,8 +48,10 @@ function applySegment(color: ChalkInstance, segment: string): ChalkInstance | un
                 if (!HEX_PATTERN.test(args[0] as string)) return undefined;
                 return color.bgHex(args[0] as string);
             case 'ansi256':
+                if (!isByteList(1)) return undefined;
                 return color.ansi256(args[0] as number);
             case 'bgAnsi256':
+                if (!isByteList(1)) return undefined;
                 return color.bgAnsi256(args[0] as number);
             default:
                 return undefined;

@@ -476,6 +476,23 @@ describe('#logCommandText()', () => {
         expect(logger.log).toHaveBeenCalledWith(`${chalk.reset('[1]')} `, 'foo', cmd);
     });
 
+    it.each([
+        'rgb(255,0)',
+        'rgb(255,0,0,0)',
+        'rgb(255 0 0)',
+        'rgb(256,0,0)',
+        'bgRgb(red,green,blue)',
+        'ansi256(256)',
+        'ansi256(1,2)',
+        'bgAnsi256(x)',
+    ])('falls back to default color for invalid arguments in %s', (prefixColor) => {
+        const { logger } = createLogger({});
+        const cmd = new FakeCommand('', undefined, 1, { prefixColor });
+        logger.logCommandText('foo', cmd);
+
+        expect(logger.log).toHaveBeenCalledWith(`${chalk.reset('[1]')} `, 'foo', cmd);
+    });
+
     it('does nothing if command is hidden by name', () => {
         const { logger } = createLogger({ hide: ['abc'] });
         const cmd = new FakeCommand('abc');
