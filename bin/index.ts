@@ -4,6 +4,7 @@ import process from 'node:process';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
+import { UnsupportedArgumentError } from '../lib/command-parser/shell-quote.js';
 import * as defaults from '../lib/defaults.js';
 import { concurrently } from '../lib/index.js';
 import { castArray, splitOutsideParens } from '../lib/utils.js';
@@ -294,5 +295,10 @@ try {
     );
 } catch (error) {
     restoreCodepage();
-    throw error;
+    if (!(error instanceof UnsupportedArgumentError)) {
+        throw error;
+    }
+    // Nothing was spawned yet, so let the process end by itself and flush the message.
+    process.stderr.write(`[concurrently] ${error.message}\n`);
+    process.exitCode = 1;
 }

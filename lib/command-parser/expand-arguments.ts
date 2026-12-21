@@ -1,13 +1,16 @@
-import { quote } from 'shell-quote';
-
 import { CommandInfo } from '../command.js';
+import { detectShellKind, resolveShell, ShellKind } from '../spawn.js';
 import { CommandParser } from './command-parser.js';
+import { quoteShellArguments } from './shell-quote.js';
 
 /**
  * Replace placeholders with additional arguments.
  */
 export class ExpandArguments implements CommandParser {
-    constructor(private readonly additionalArguments: string[]) {}
+    constructor(
+        private readonly additionalArguments: string[],
+        private readonly shellKind: ShellKind = detectShellKind(resolveShell()),
+    ) {}
 
     parse(commandInfo: CommandInfo) {
         const command = commandInfo.command.replace(
@@ -21,17 +24,21 @@ export class ExpandArguments implements CommandParser {
                 if (this.additionalArguments.length > 0) {
                     // Replace numeric placeholder if value exists in additional arguments.
                     if (+placeholderTarget <= this.additionalArguments.length) {
-                        return quote([this.additionalArguments[+placeholderTarget - 1]]);
+                        return quoteShellArguments(this.shellKind, [
+                            this.additionalArguments[+placeholderTarget - 1],
+                        ]);
                     }
 
                     // Replace all arguments placeholder.
                     if (placeholderTarget === '@') {
-                        return quote(this.additionalArguments);
+                        return quoteShellArguments(this.shellKind, this.additionalArguments);
                     }
 
                     // Replace combined arguments placeholder.
                     if (placeholderTarget === '*') {
-                        return quote([this.additionalArguments.join(' ')]);
+                        return quoteShellArguments(this.shellKind, [
+                            this.additionalArguments.join(' '),
+                        ]);
                     }
                 }
 

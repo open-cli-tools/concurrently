@@ -22,7 +22,7 @@ import { FlowController } from './flow-control/flow-controller.js';
 import { Logger, LoggerOutput } from './logger.js';
 import { OutputWriter } from './output-writer.js';
 import { PrefixColorSelector } from './prefix-color-selector.js';
-import { createSpawn, getSpawnOpts } from './spawn.js';
+import { createSpawn, getSpawnOpts, ShellKind } from './spawn.js';
 import { castArray, shouldHideCommand } from './utils.js';
 
 const defaults: ConcurrentlyOptions = {
@@ -162,6 +162,12 @@ export interface ConcurrentlyOptions {
      * @see ExpandArguments
      */
     additionalArguments?: string[];
+
+    /**
+     * Quoting rules used when expanding additional arguments into command strings.
+     * Set this when a custom spawn function uses a different shell than the platform default.
+     */
+    shellKind?: ShellKind;
 }
 
 /**
@@ -184,7 +190,7 @@ export function concurrently(
     const commandParsers: CommandParser[] = [new ExpandShortcut(), new ExpandWildcard()];
 
     if (options.additionalArguments) {
-        commandParsers.push(new ExpandArguments(options.additionalArguments));
+        commandParsers.push(new ExpandArguments(options.additionalArguments, options.shellKind));
     }
 
     const hide = (options.hide || []).map(String);

@@ -64,8 +64,8 @@ In the above example, both `--watch` and `--noEmit` are passed to each command.
 
 ## All arguments, combined
 
-If for some reason you wish to combine all additional arguments into a single one, you can do that with the `{*}` placeholder,
-which wraps the arguments in quotes.
+If for some reason you wish to combine all additional arguments into a single one, you can do that with the `{*}` placeholder.
+It joins the arguments with spaces into one value, then quotes that value for the [active shell](../shell-resolution.md).
 
 ```jsonc
 {
@@ -78,3 +78,20 @@ which wraps the arguments in quotes.
 ```
 
 In the above example, the output of the `date` command, which looks like `Sun  1 Sep 2024 23:50:00 AEST` will be passed as a single string to the `--outDir` parameter of both commands.
+
+## Quoting
+
+Passthrough placeholders are quoted for the same [resolved shell](../shell-resolution.md) that runs the command.
+That matters for `-P` as much as for spawn syntax: an argument that is safe under bash can still be special to `cmd.exe` or PowerShell, and the other way around.
+
+Each substituted value is quoted so that it reaches the command as a single argument, within the limits below.
+Empty arguments and characters that are special to the shell, such as `&`, `|`, `%`, `$` or quotes, are quoted too.
+
+On Windows, a few limits remain:
+
+- `cmd.exe` can't pass a line break inside an argument, so concurrently refuses such arguments instead of silently cutting the command short.
+  The whole command line is also limited to 8191 characters.
+- With `cmd.exe`, a double quote inside an argument is written the way the Microsoft C runtime reads it back, which covers Node.js and most programs.
+  Programs that split their command line with `CommandLineToArgvW` may receive such an argument split in two or with a quote missing.
+- Windows PowerShell 5.1 (`powershell.exe`) drops empty arguments and changes double quotes and trailing backslashes when it starts a program.
+  Use PowerShell 7 (`pwsh`) if your arguments may contain them.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createSpawn, getSpawnOpts, ShellKind } from './spawn.js';
+import { createSpawn, detectShellKind, getSpawnOpts, resolveShell, ShellKind } from './spawn.js';
 import { UnreachableError } from './utils.js';
 
 const baseProcess = {
@@ -73,6 +73,25 @@ describe('createSpawn()', () => {
                 expect.objectContaining({}),
             );
         });
+    });
+});
+
+describe('shell resolution', () => {
+    it('detects an inherited Git Bash shell as POSIX on Windows', () => {
+        const shell = resolveShell(undefined, {
+            ...baseProcess,
+            env: { npm_config_script_shell: 'C:\\Program Files\\Git\\bin\\bash.exe' },
+        });
+        expect(detectShellKind(shell)).toBe('posix');
+    });
+
+    it.each([
+        ['cmd.exe', 'cmd'],
+        ['powershell.exe', 'powershell'],
+        ['pwsh.exe', 'powershell'],
+        ['C:\\Program Files\\Git\\bin\\bash.exe', 'posix'],
+    ] as const)('detects %s as %s', (shell, kind) => {
+        expect(detectShellKind(shell)).toBe(kind);
     });
 });
 

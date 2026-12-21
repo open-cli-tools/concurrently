@@ -496,6 +496,7 @@ it('argument placeholders are properly replaced when additional arguments are pa
         ],
         {
             additionalArguments: ['foo', 'bar'],
+            shellKind: 'posix',
         },
     );
 
@@ -504,6 +505,15 @@ it('argument placeholders are properly replaced when additional arguments are pa
     expect(spawn).toHaveBeenCalledWith('echo foo bar', expect.objectContaining({}));
     expect(spawn).toHaveBeenCalledWith("echo 'foo bar'", expect.objectContaining({}));
     expect(spawn).toHaveBeenCalledWith('echo {@}', expect.objectContaining({}));
+});
+
+it('uses the configured shell kind when expanding argument placeholders', () => {
+    create([{ command: 'echo {1}' }], {
+        additionalArguments: ['foo bar'],
+        shellKind: 'cmd',
+    });
+
+    expect(spawn).toHaveBeenCalledWith('echo "foo bar"', expect.objectContaining({}));
 });
 
 it('argument placeholders are not replaced when additional arguments are not defined', () => {

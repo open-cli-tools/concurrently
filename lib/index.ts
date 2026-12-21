@@ -22,12 +22,12 @@ import { OutputErrorHandler } from './flow-control/output-error-handler.js';
 import { RestartDelay, RestartProcess } from './flow-control/restart-process.js';
 import { Teardown } from './flow-control/teardown.js';
 import { Logger } from './logger.js';
-import { createSpawn } from './spawn.js';
+import { createSpawn, detectShellKind, resolveShell } from './spawn.js';
 import { castArray } from './utils.js';
 
 export type ConcurrentlyOptions = Omit<
     BaseConcurrentlyOptions,
-    'abortSignal' | 'hide' | 'show' | 'spawn'
+    'abortSignal' | 'hide' | 'show' | 'shellKind' | 'spawn'
 > & {
     // Logger options
     /**
@@ -171,7 +171,8 @@ export function concurrently(
     const abortController = new AbortController();
     const outputStream = options.outputStream || process.stdout;
 
-    const spawn = createSpawn(options.shell);
+    const resolvedShell = resolveShell(options.shell);
+    const spawn = createSpawn(resolvedShell);
     return createConcurrently(commands, {
         maxProcesses: options.maxProcesses,
         raw: options.raw,
@@ -219,6 +220,7 @@ export function concurrently(
         ],
         prefixColors: options.prefixColors || [],
         additionalArguments: options.additionalArguments,
+        shellKind: detectShellKind(resolvedShell),
     });
 }
 

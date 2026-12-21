@@ -600,6 +600,54 @@ describe('--passthrough-arguments', () => {
         expect(lines).toContainEqual(expect.stringContaining('[0] echo echo exited with code 0'));
     });
 
+    it('passes each argument through unchanged, including empty ones', async () => {
+        const lines = await run(
+            '--raw -P "node __fixtures__/print-args.js {@}" -- "a b" "" "C:/Program Files/node"',
+        ).getLogLines();
+
+        expect(lines).toContainEqual(JSON.stringify(['a b', '', 'C:/Program Files/node']));
+    });
+
+    it('passes arguments with shell special characters through unchanged', async () => {
+        const lines = await run(
+            `--raw -P "node __fixtures__/print-args.js {@}" -- "https://example.test/?a=1&b=2" "x^y" "a<b>c" "50%" "%PATH%" 'a"b c' "it's"`,
+        ).getLogLines();
+
+        expect(lines).toContainEqual(
+            JSON.stringify([
+                'https://example.test/?a=1&b=2',
+                'x^y',
+                'a<b>c',
+                '50%',
+                '%PATH%',
+                'a"b c',
+                "it's",
+            ]),
+        );
+    });
+
+    // Batch files split %1, %2... on `,`, `;` and `=`, so such arguments must stay quoted.
+    it.runIf(isWindows).each(['a,b', 'a;b', 'a=b', '--tags=@foo,bar'])(
+        'passes "%s" intact to a batch file that reads its first parameter',
+        async (argument) => {
+            const lines = await run(
+                String.raw`--raw --shell cmd.exe -P "__fixtures__\print-first-arg.cmd {1}" -- "${argument}"`,
+            ).getLogLines();
+
+            expect(lines).toContainEqual(JSON.stringify([argument]));
+        },
+    );
+
+    it.runIf(isWindows)('refuses a line break on cmd.exe without echoing it', async () => {
+        const child = run('--shell cmd.exe -P "echo {1}" -- "first\nsecond"');
+        const [lines, exit] = await Promise.all([child.getLogLines(), child.exit]);
+
+        expect(lines).toEqual([
+            "[concurrently] An argument contains a line break, which cmd.exe can't pass through",
+        ]);
+        expect(exit.code).toBe(1);
+    });
+
     it('argument placeholders are not replaced when passthrough-arguments is disabled', async () => {
         const lines = await run('"echo {1}" -- echo').getLogLines();
 

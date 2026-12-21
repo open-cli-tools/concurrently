@@ -21,13 +21,13 @@ it('single argument placeholder is replaced', () => {
 });
 
 it('argument placeholder is replaced and quoted properly', () => {
-    const parser = new ExpandArguments(['foo bar']);
+    const parser = new ExpandArguments(['foo bar'], 'posix');
     const commandInfo = createCommandInfo('echo {1}');
     expect(parser.parse(commandInfo)).toEqual({ ...commandInfo, command: "echo 'foo bar'" });
 });
 
 it('argument placeholder with single quote and exclamation mark is quoted properly', () => {
-    const parser = new ExpandArguments(["it's great!"]);
+    const parser = new ExpandArguments(["it's great!"], 'posix');
     const commandInfo = createCommandInfo('echo {1}');
     expect(parser.parse(commandInfo)).toEqual({
         ...commandInfo,
@@ -66,9 +66,29 @@ it('all arguments placeholder is replaced', () => {
 });
 
 it('combined arguments placeholder is replaced', () => {
-    const parser = new ExpandArguments(['foo', 'bar']);
+    const parser = new ExpandArguments(['foo', 'bar'], 'posix');
     const commandInfo = createCommandInfo('echo {*}');
     expect(parser.parse(commandInfo)).toEqual({ ...commandInfo, command: "echo 'foo bar'" });
+});
+
+it.each([
+    ['cmd', 'echo "foo bar"'],
+    ['powershell', "echo 'foo bar'"],
+    ['posix', "echo 'foo bar'"],
+] as const)('quotes placeholders for the %s shell', (shellKind, expected) => {
+    const parser = new ExpandArguments(['foo bar'], shellKind);
+    const commandInfo = createCommandInfo('echo {1}');
+    expect(parser.parse(commandInfo)).toEqual({ ...commandInfo, command: expected });
+});
+
+it.each([
+    ['cmd', 'echo ""'],
+    ['powershell', "echo ''"],
+    ['posix', "echo ''"],
+] as const)('preserves an empty argument for the %s shell', (shellKind, expected) => {
+    const parser = new ExpandArguments([''], shellKind);
+    const commandInfo = createCommandInfo('echo {1}');
+    expect(parser.parse(commandInfo)).toEqual({ ...commandInfo, command: expected });
 });
 
 it('escaped argument placeholders are not replaced', () => {
