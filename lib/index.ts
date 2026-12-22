@@ -161,6 +161,7 @@ export function concurrently(
             prefixFormat: options.prefix,
             commandLength: options.prefixLength,
             raw: options.raw,
+            group: options.group,
             timestampFormat: options.timestampFormat,
         });
 
