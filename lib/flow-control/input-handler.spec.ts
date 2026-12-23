@@ -164,6 +164,24 @@ it('does not pause input stream when pauseInputStreamOnFinish is set to false', 
     expect(inputStream.readableFlowing).toBe(true);
 });
 
+it.each([true, false])(
+    'forwards input only to the active run (pauseInputStreamOnFinish: %s)',
+    (pauseInputStreamOnFinish) => {
+        const first = new InputHandler({ logger, inputStream, pauseInputStreamOnFinish });
+        const { onFinish } = first.handle(commands);
+        inputStream.write('first run');
+        onFinish?.();
+
+        const nextCommand = new FakeCommand('next', 'echo next', 0);
+        controller.handle([nextCommand]);
+        inputStream.resume();
+        inputStream.write('second run');
+
+        expect(commands[0].stdin?.write).toHaveBeenCalledExactlyOnceWith('first run');
+        expect(nextCommand.stdin?.write).toHaveBeenCalledExactlyOnceWith('second run');
+    },
+);
+
 it('logs a failed write instead of crashing when the command has closed its stdin', async () => {
     const epipe = Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
     commands[0].stdin = new Writable({
