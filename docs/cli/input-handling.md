@@ -31,6 +31,13 @@ $ concurrently --handle-input --names js,server 'npm run watch-js' 'nodemon'
 server:rs
 ```
 
+This also works for names that contain a `:`, such as those from `npm:build:*`. If more than one name matches, the longest wins:
+
+```bash
+$ concurrently --handle-input --names build,build:js 'npm run build' 'npm run build:js'
+build:js:rs
+```
+
 It's also possible to change the default command that receives input.<br/>
 To do this, set the `--default-input-target` flag to a command's index or name.
 
