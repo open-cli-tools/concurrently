@@ -28,6 +28,7 @@ const create = (teardown: string[]) =>
         spawn,
         logger,
         commands: teardown,
+        kill: vi.fn(),
     });
 
 it('returns commands unchanged', () => {
