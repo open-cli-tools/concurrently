@@ -113,6 +113,27 @@ it('does not log timings summary if there was an error', () => {
     expect(logger.logTable).toHaveBeenCalledTimes(0);
 });
 
+it('does not log timings summary if no command ran', () => {
+    const { onFinish } = controller.handle(commands);
+
+    onFinish?.();
+
+    expect(logger.logTable).toHaveBeenCalledTimes(0);
+});
+
+it('logs the timings summary of the commands that ran when others never started', () => {
+    const { onFinish } = controller.handle(commands);
+
+    commands[0].close.next(command0ExitInfo);
+
+    onFinish?.();
+
+    expect(logger.logGlobalEvent).toHaveBeenCalledExactlyOnceWith('Timings:');
+    expect(logger.logTable).toHaveBeenCalledExactlyOnceWith([
+        LogTimings.mapCloseEventToTimingInfo(command0ExitInfo),
+    ]);
+});
+
 it('logs the sorted timings summary when all processes close successfully after onFinish is called', () => {
     const { onFinish } = controller.handle(commands);
 
