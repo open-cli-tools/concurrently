@@ -33,8 +33,9 @@
     "!**/*.spec.js",
     "!**/__fixtures__",
     "dist",
-    "dist/tsconfig.tsbuildinfo",
-    "docs"
+    "!dist/tsconfig.tsbuildinfo",
+    "docs",
+    "!docs/demo.gif"
   ],
   "engines": {
     "node": ">=22"
