@@ -1,5 +1,7 @@
+import fs, { PathOrFileDescriptor } from 'node:fs';
 import type { CpuInfo } from 'node:os';
 import os from 'node:os';
+import path from 'node:path';
 import { Writable } from 'node:stream';
 
 import { subscribeSpyTo } from '@hirez_io/observer-spy';
@@ -361,6 +363,31 @@ it('uses overridden cwd option for each command if specified', () => {
             env: expect.objectContaining({ foo: 'baz' }),
             cwd: 'foobar',
         }),
+    );
+});
+
+it('expands wildcards with the scripts in the cwd of each command', () => {
+    vi.spyOn(fs, 'existsSync').mockImplementation(
+        (file: PathOrFileDescriptor) =>
+            file === path.join('foobar', 'package.json') ||
+            file === path.join('baz', 'package.json'),
+    );
+    vi.spyOn(fs, 'readFileSync').mockImplementation((file: PathOrFileDescriptor) =>
+        JSON.stringify({
+            scripts: { [`build-${path.dirname(String(file))}`]: '' },
+        }),
+    );
+
+    create(['npm:build-*', { command: 'npm:build-*', cwd: 'baz' }], { cwd: 'foobar' });
+
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(spawn).toHaveBeenCalledWith(
+        'npm run build-foobar',
+        expect.objectContaining({ cwd: 'foobar' }),
+    );
+    expect(spawn).toHaveBeenCalledWith(
+        'npm run build-baz',
+        expect.objectContaining({ cwd: 'baz' }),
     );
 });
 

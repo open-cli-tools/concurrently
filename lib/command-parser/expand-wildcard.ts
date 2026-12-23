@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 import { CommandInfo } from '../command.js';
 import JSONC from '../jsonc.js';
@@ -11,17 +12,19 @@ const OMISSION = /\(!([^)]+)\)/;
 /**
  * Finds wildcards in 'npm/yarn/pnpm/bun run', 'node --run' and 'deno task'
  * commands and replaces them with all matching scripts in the NodeJS and Deno
- * configuration files of the current directory.
+ * configuration files of the command's working directory.
  */
 export class ExpandWildcard implements CommandParser {
-    static readDeno() {
+    static readDeno(cwd = '') {
         try {
             let json: string = '{}';
+            const denoJson = path.join(cwd, 'deno.json');
+            const denoJsonc = path.join(cwd, 'deno.jsonc');
 
-            if (fs.existsSync('deno.json')) {
-                json = fs.readFileSync('deno.json', { encoding: 'utf-8' });
-            } else if (fs.existsSync('deno.jsonc')) {
-                json = fs.readFileSync('deno.jsonc', { encoding: 'utf-8' });
+            if (fs.existsSync(denoJson)) {
+                json = fs.readFileSync(denoJson, { encoding: 'utf-8' });
+            } else if (fs.existsSync(denoJsonc)) {
+                json = fs.readFileSync(denoJsonc, { encoding: 'utf-8' });
             }
 
             return JSONC.parse(json);
@@ -30,14 +33,16 @@ export class ExpandWildcard implements CommandParser {
         }
     }
 
-    static readPackage() {
+    static readPackage(cwd = '') {
         try {
             let json: string = '{}';
+            const packageJson = path.join(cwd, 'package.json');
+            const packageJson5 = path.join(cwd, 'package.json5');
 
-            if (fs.existsSync('package.json')) {
-                json = fs.readFileSync('package.json', { encoding: 'utf-8' });
-            } else if (fs.existsSync('package.json5')) {
-                json = fs.readFileSync('package.json5', { encoding: 'utf-8' });
+            if (fs.existsSync(packageJson)) {
+                json = fs.readFileSync(packageJson, { encoding: 'utf-8' });
+            } else if (fs.existsSync(packageJson5)) {
+                json = fs.readFileSync(packageJson5, { encoding: 'utf-8' });
             }
 
             return JSONC.parse(json);
@@ -46,36 +51,38 @@ export class ExpandWildcard implements CommandParser {
         }
     }
 
-    private packageScripts?: string[];
-    private denoTasks?: string[];
+    private readonly packageScripts = new Map<string, string[]>();
+    private readonly denoTasks = new Map<string, string[]>();
 
     constructor(
+        private readonly cwd = '',
         private readonly readDeno = ExpandWildcard.readDeno,
         private readonly readPackage = ExpandWildcard.readPackage,
     ) {}
 
-    private relevantScripts(command: string): string[] {
-        if (!this.packageScripts) {
-            this.packageScripts = Object.keys(this.readPackage().scripts || {});
+    private relevantScripts(command: string, cwd: string): string[] {
+        let packageScripts = this.packageScripts.get(cwd);
+        if (!packageScripts) {
+            packageScripts = Object.keys(this.readPackage(cwd).scripts || {});
+            this.packageScripts.set(cwd, packageScripts);
         }
 
         if (command === 'deno task') {
-            if (!this.denoTasks) {
+            let denoTasks = this.denoTasks.get(cwd);
+            if (!denoTasks) {
                 // If Deno tries to run a task that doesn't exist,
                 // it can fall back to running a script with the same name.
                 // Therefore, the actual list of tasks is the union of the tasks and scripts.
-                this.denoTasks = [
-                    ...new Set([
-                        ...Object.keys(this.readDeno().tasks || {}),
-                        ...this.packageScripts,
-                    ]),
+                denoTasks = [
+                    ...new Set([...Object.keys(this.readDeno(cwd).tasks || {}), ...packageScripts]),
                 ];
+                this.denoTasks.set(cwd, denoTasks);
             }
 
-            return this.denoTasks;
+            return denoTasks;
         }
 
-        return this.packageScripts;
+        return packageScripts;
     }
 
     parse(commandInfo: CommandInfo) {
@@ -107,7 +114,7 @@ export class ExpandWildcard implements CommandParser {
 
         const commands: CommandInfo[] = [];
 
-        for (const script of this.relevantScripts(command)) {
+        for (const script of this.relevantScripts(command, commandInfo.cwd || this.cwd)) {
             if (omission && new RegExp(omission).test(script)) {
                 continue;
             }
