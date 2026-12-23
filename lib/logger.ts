@@ -82,10 +82,16 @@ export interface LoggerOutput {
     text: string;
 }
 
+interface LastWrite {
+    command: Command | undefined;
+    char: string;
+}
+
 export class Logger {
     private readonly hide: CommandIdentifier[];
     private readonly show: CommandIdentifier[];
     private readonly raw: boolean;
+    private readonly group: boolean;
     private readonly prefixFormat?: string;
     private readonly commandLength: number;
     private readonly dateFormatter: DateFormatter;
@@ -100,9 +106,9 @@ export class Logger {
 
     /**
      * Last character emitted, and from which command.
-     * If `undefined`, then nothing has been logged yet.
+     * When grouping, there's one entry per command, as each command's output is written separately.
      */
-    private lastWrite?: { command: Command | undefined; char: string };
+    private readonly lastWrites = new Map<number | undefined, LastWrite>();
 
     /**
      * Observable that emits when there's been output logged.
@@ -115,6 +121,7 @@ export class Logger {
         prefixFormat,
         commandLength,
         raw = false,
+        group = false,
         timestampFormat,
     }: {
         /**
@@ -133,6 +140,12 @@ export class Logger {
          * logged.
          */
         raw?: boolean;
+
+        /**
+         * Whether the output of each command is grouped together, instead of interleaved with
+         * the output of other commands.
+         */
+        group?: boolean;
 
         /**
          * The prefix format to use when logging a command's output.
@@ -154,6 +167,7 @@ export class Logger {
         this.hide = (hide || []).map(String);
         this.show = (show || []).map(String);
         this.raw = raw;
+        this.group = group;
         this.prefixFormat = prefixFormat;
         this.commandLength = commandLength || defaults.prefixLength;
         this.dateFormatter = new DateFormatter(timestampFormat || defaults.timestampFormat);
@@ -279,7 +293,8 @@ export class Logger {
         // Prepend one, otherwise the event's text will be concatenated to that write.
         // A line feed is otherwise inserted anyway.
         let prefix = '';
-        if (this.lastWrite?.command === command && this.lastWrite.char !== '\n') {
+        const lastWrite = this.getLastWrite(command);
+        if (lastWrite?.command === command && lastWrite.char !== '\n') {
             prefix = '\n';
         }
         this.logCommandText(`${prefix}${this.chalk.reset(text)}\n`, command);
@@ -377,20 +392,32 @@ export class Logger {
         text = text.replace(/\u2026/g, '...');
 
         // This write's interrupting another command, emit a line feed to start clean.
-        if (this.lastWrite && this.lastWrite.command !== command && this.lastWrite.char !== '\n') {
-            this.emit(this.lastWrite.command, '\n');
+        // When grouping, only global output can interrupt a command, as it's written immediately.
+        const interruptible = command ? [this.getLastWrite(command)] : this.lastWrites.values();
+        for (const write of interruptible) {
+            if (write && write.command !== command && write.char !== '\n') {
+                this.emit(write.command, '\n');
+            }
         }
 
+        const lastWrite = this.getLastWrite(command);
         const textToWrite =
             // Clean lines should emit a prefix
-            (!this.lastWrite || this.lastWrite.char === '\n' ? prefix : '') +
+            (!lastWrite || lastWrite.char === '\n' ? prefix : '') +
             // Make sure to emit a prefix at each line break
             text.replaceAll('\n', (lf, i) => lf + (text[i + 1] ? prefix : ''));
         this.emit(command, textToWrite);
     }
 
     emit(command: Command | undefined, text: string) {
-        this.lastWrite = { command, char: text[text.length - 1] };
+        this.lastWrites.set(this.group ? command?.index : undefined, {
+            command,
+            char: text[text.length - 1],
+        });
         this.output.next({ command, text });
+    }
+
+    private getLastWrite(command: Command | undefined) {
+        return this.lastWrites.get(this.group ? command?.index : undefined);
     }
 }

@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeCommand } from './__fixtures__/fake-command.js';
+import { Command } from './command.js';
 import { Logger } from './logger.js';
 
 beforeEach(() => {
@@ -67,6 +68,53 @@ describe('#log()', () => {
         const values = spy.getValues();
         expect(values).toHaveLength(1);
         expect(values[0]).toEqual({ command: undefined, text: 'bar\nbaz\n' });
+    });
+});
+
+describe('#log() when grouping', () => {
+    const setup = () => {
+        const { logger, spy } = createLogger({ group: true });
+        const command1 = new FakeCommand('', undefined, 0);
+        const command2 = new FakeCommand('', undefined, 1);
+        const getText = (command?: Command) =>
+            spy
+                .getValues()
+                .filter((value) => value.command === command)
+                .map((value) => value.text)
+                .join('');
+        return { logger, command1, command2, getText };
+    };
+
+    it('does not split the line of a command when another command logs', () => {
+        const { logger, command1, command2, getText } = setup();
+        logger.log('[0] ', 'foo', command1);
+        logger.log('[1] ', 'baz', command2);
+        logger.log('[0] ', 'bar\n', command1);
+        logger.log('[1] ', 'qux\n', command2);
+
+        expect(getText(command1)).toBe('[0] foobar\n');
+        expect(getText(command2)).toBe('[1] bazqux\n');
+    });
+
+    it('emits LF and prefix if interrupted by global output', () => {
+        const { logger, command1, command2, getText } = setup();
+        logger.log('[0] ', 'foo', command1);
+        logger.log('[1] ', 'baz\n', command2);
+        logger.log('--> ', 'global\n');
+        logger.log('[0] ', 'bar\n', command1);
+
+        expect(getText()).toBe('--> global\n');
+        expect(getText(command1)).toBe('[0] foo\n[0] bar\n');
+        expect(getText(command2)).toBe('[1] baz\n');
+    });
+
+    it('starts command events on a new line', () => {
+        const { logger, command1, command2, getText } = setup();
+        logger.log('[0] ', 'foo', command1);
+        logger.log('[1] ', 'baz', command2);
+        logger.logCommandEvent('exited', command1);
+
+        expect(getText(command1)).toBe(`[0] foo\n${chalk.reset('[0]')} ${chalk.reset('exited')}\n`);
     });
 });
 
