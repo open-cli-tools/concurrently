@@ -46,3 +46,17 @@ When piping concurrently's outputs to another command or file, you might want to
 ```bash
 $ concurrently -c red,blue --no-color 'echo Hello there' 'echo General Kenobi!'
 ```
+
+## Raw Output
+
+Use `--raw` (`-r`) to bypass prefixes, coloring, and lifecycle logs. Pass `--raw` without targets to apply raw mode to every command, or pass comma-separated command names or indices to enable raw mode selectively:
+
+```bash
+$ concurrently --raw 'echo Hello there' 'echo General Kenobi!'
+Hello there
+General Kenobi!
+
+$ concurrently -n server,worker --raw=server,1 'echo Hello there' 'echo General Kenobi!'
+Hello there
+General Kenobi!
+```
