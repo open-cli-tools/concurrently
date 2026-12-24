@@ -124,7 +124,9 @@ Check out documentation and other usage examples in the [`docs` directory](./doc
     be logged, without any prefixes, coloring or extra stuff. Can be overridden per command.
   - `successCondition`: the condition to consider the run was successful.
     If `first`, only the first process to exit will make up the success of the run; if `last`, the last process that exits will determine whether the run succeeds.
-    Anything else means all processes should exit successfully.
+    `command-{name}` or `command-{index}` considers only the matching command(s): for example, `command-test` requires the command named `test` to succeed, regardless of other commands.
+    `!command-{name}` or `!command-{index}` considers all commands except the matching command(s): for example, `!command-server` ignores the command named `server` and requires all other commands to succeed.
+    The default, `all`, requires all processes to exit successfully.
   - `restartTries`: how many attempts to restart a process that dies will be made. Default: `0`.
   - `restartDelay`: how many milliseconds to wait between process restarts, or `'exponential'` to use an exponential back-off (1 second, 2 seconds, 4 seconds, etc.). Default: `0`.
   - `timestampFormat`: a [Unicode format](https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table)
