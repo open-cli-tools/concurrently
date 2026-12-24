@@ -36,6 +36,26 @@ describe('#log()', () => {
         expect(values[0]).toEqual({ command: undefined, text: 'foobar\nfoobaz\n' });
     });
 
+    it.each([
+        [['one\rtwo\n'], 'fooone\rfootwo\n'],
+        [['one\r', 'two\n'], 'fooone\rfootwo\n'],
+        [['\rone'], '\rfooone'],
+        [['one\r\ntwo\r\n'], 'fooone\r\nfootwo\r\n'],
+        [['one\r', '\ntwo\r\n'], 'fooone\r\nfootwo\r\n'],
+        [['\r', '\n'], 'foo\r\n'],
+    ])('formats carriage returns in %j without changing CRLF', (chunks, output) => {
+        const { logger, spy } = createLogger({});
+        const command = new FakeCommand();
+        chunks.forEach((chunk) => logger.log('foo', chunk, command));
+
+        expect(
+            spy
+                .getValues()
+                .map(({ text }) => text)
+                .join(''),
+        ).toBe(output);
+    });
+
     it('does not emit prefix if previous call from same command did not finish with a LF', () => {
         const { logger, spy } = createLogger({});
         const command = new FakeCommand();
@@ -62,11 +82,11 @@ describe('#log()', () => {
 
     it('does not emit prefix nor handle text if logger is in raw mode', () => {
         const { logger, spy } = createLogger({ raw: true });
-        logger.log('foo', 'bar\nbaz\n');
+        logger.log('foo', 'bar\rbaz\r\n');
 
         const values = spy.getValues();
         expect(values).toHaveLength(1);
-        expect(values[0]).toEqual({ command: undefined, text: 'bar\nbaz\n' });
+        expect(values[0]).toEqual({ command: undefined, text: 'bar\rbaz\r\n' });
     });
 });
 
