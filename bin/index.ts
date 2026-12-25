@@ -22,6 +22,8 @@ const program = yargs(hideBin(process.argv))
         'greedy-arrays': false,
         // Makes sure that --passthrough-arguments works correctly
         'populate--': true,
+        // Keeps commands and passthrough arguments as they were typed, e.g. `3.10` and not `3.1`
+        'parse-positional-numbers': false,
     })
     .usage('$0 [options] <command ...>')
     .help('h')

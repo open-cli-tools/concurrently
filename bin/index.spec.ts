@@ -608,6 +608,14 @@ describe('--passthrough-arguments', () => {
         expect(lines).toContainEqual(JSON.stringify(['a b', '', 'C:/Program Files/node']));
     });
 
+    it('passes arguments that look like numbers through unchanged', async () => {
+        const lines = await run(
+            '--raw -P "node __fixtures__/print-args.js {@}" -- 3.10 2.0 -1.50 0x1f 1e3',
+        ).getLogLines();
+
+        expect(lines).toContainEqual(JSON.stringify(['3.10', '2.0', '-1.50', '0x1f', '1e3']));
+    });
+
     it('passes arguments with shell special characters through unchanged', async () => {
         const lines = await run(
             `--raw -P "node __fixtures__/print-args.js {@}" -- "https://example.test/?a=1&b=2" "x^y" "a<b>c" "50%" "%PATH%" 'a"b c' "it's"`,
