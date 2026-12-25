@@ -40,7 +40,8 @@ npm dev # Runs the dev script on bash. Concurrently will also run commands using
 
 If you've specified a different shell, concurrently detects its kind and spawns commands
 using the right syntax for that shell.
-[Passthrough argument](./cli/passthrough-arguments.md) placeholders (`{1}`, `{@}`, `{*}`) are quoted with that same shell's rules.
+[Passthrough argument](./cli/passthrough-arguments.md) placeholders (`{1}`, `{@}`, `{*}`) are quoted with that same shell's rules,
+and so are the paths that [file wildcards](./cli/shortcuts.md#file-wildcards) expand to.
 
 The following shell types are supported:
 

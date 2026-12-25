@@ -1,9 +1,11 @@
+import fs from 'node:fs';
 import type { CpuInfo } from 'node:os';
 import os from 'node:os';
+import path from 'node:path';
 import { Writable } from 'node:stream';
 
 import { subscribeSpyTo } from '@hirez_io/observer-spy';
-import { beforeEach, expect, it, Mock, MockedObject, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, Mock, MockedObject, vi } from 'vitest';
 
 import { createMockInstance } from './__fixtures__/create-mock-instance.js';
 import { createFakeProcess, FakeCommand } from './__fixtures__/fake-command.js';
@@ -529,6 +531,68 @@ it('argument placeholders are not replaced when additional arguments are not def
     expect(spawn).toHaveBeenCalledWith('echo {@}', expect.objectContaining({}));
     expect(spawn).toHaveBeenCalledWith('echo {*}', expect.objectContaining({}));
     expect(spawn).toHaveBeenCalledWith('echo {@}', expect.objectContaining({}));
+});
+
+describe('with file wildcards', () => {
+    let cwd: string;
+
+    beforeEach(() => {
+        cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'concurrently-'));
+        for (const file of ['app.base.js', 'app.dev.js', 'app.{1}.js']) {
+            fs.writeFileSync(path.join(cwd, file), '');
+        }
+    });
+
+    afterEach(() => {
+        fs.rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it('spawns one command per matching file in the cwd from options', () => {
+        const { commands } = create(['node app.*(!1).js'], { cwd, shellKind: 'posix' });
+
+        expect(commands).toMatchObject([
+            { index: 0, name: 'base', command: 'node app.base.js' },
+            { index: 1, name: 'dev', command: 'node app.dev.js' },
+        ]);
+        expect(spawn).toHaveBeenCalledTimes(2);
+        expect(spawn).toHaveBeenCalledWith('node app.base.js', expect.objectContaining({ cwd }));
+        expect(spawn).toHaveBeenCalledWith('node app.dev.js', expect.objectContaining({ cwd }));
+    });
+
+    it('uses the specified shell kind', () => {
+        create(['type .\\app.*(!1|base).js'], { cwd, shellKind: 'cmd' });
+
+        expect(spawn).toHaveBeenCalledTimes(1);
+        expect(spawn).toHaveBeenCalledWith('type .\\app.dev.js', expect.anything());
+    });
+
+    it('expands the files run by bun', () => {
+        create(['bun:./app.*(!1|base).js'], { cwd, shellKind: 'posix' });
+
+        expect(spawn).toHaveBeenCalledTimes(1);
+        expect(spawn).toHaveBeenCalledWith('bun run ./app.dev.js', expect.anything());
+    });
+
+    it('expands in the arguments of a script', () => {
+        create(['npm:build -- app.*(!1|base).js'], { cwd, shellKind: 'posix' });
+
+        expect(spawn).toHaveBeenCalledTimes(1);
+        expect(spawn).toHaveBeenCalledWith('npm run build -- app.dev.js', expect.anything());
+    });
+
+    it('does not mix up file wildcards and argument placeholders', () => {
+        create(['node {2}.*(!base).js {1}'], {
+            cwd,
+            shellKind: 'posix',
+            additionalArguments: ['*(!dev).js', 'app'],
+        });
+
+        const spawned = vi.mocked(spawn).mock.calls.map(([command]) => command);
+        expect(spawned).toHaveLength(2);
+        expect(spawned[0]).toMatch(/^node app\.dev\.js .*!dev/);
+        // Quoted, but not replaced with the first argument
+        expect(spawned[1]).toMatch(/^node \S*\{1\S*\.js\S* .*!dev/);
+    });
 });
 
 it('runs onFinish hook after all commands run', async () => {
