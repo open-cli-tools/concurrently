@@ -33,7 +33,7 @@ When using npm, pnpm or yarn v1 to run concurrently via a `package.json` script,
 
 ```bash
 npm config set script-shell /bin/bash
-npm dev # Runs the dev script on bash. Concurrently will also run commands using bash.
+npm run dev # Runs the dev script on bash. Concurrently will also run commands using bash.
 ```
 
 ## Supported shells
