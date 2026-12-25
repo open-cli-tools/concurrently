@@ -15,6 +15,7 @@ import {
 } from './command.js';
 import { CommandParser } from './command-parser/command-parser.js';
 import { ExpandArguments } from './command-parser/expand-arguments.js';
+import { ExpandFileWildcard } from './command-parser/expand-file-wildcard.js';
 import { ExpandShortcut } from './command-parser/expand-shortcut.js';
 import { ExpandWildcard } from './command-parser/expand-wildcard.js';
 import { CompletionListener, SuccessCondition } from './completion-listener.js';
@@ -164,7 +165,7 @@ export interface ConcurrentlyOptions {
     additionalArguments?: string[];
 
     /**
-     * Quoting rules used when expanding additional arguments into command strings.
+     * Quoting rules used when expanding additional arguments and file wildcards into command strings.
      * Set this when a custom spawn function uses a different shell than the platform default.
      */
     shellKind?: ShellKind;
@@ -192,6 +193,10 @@ export function concurrently(
     if (options.additionalArguments) {
         commandParsers.push(new ExpandArguments(options.additionalArguments, options.shellKind));
     }
+
+    // Must come last, so that placeholders in a path are replaced before looking for files,
+    // and so that file names aren't mistaken for placeholders.
+    commandParsers.push(new ExpandFileWildcard(options.cwd, options.shellKind));
 
     const hide = (options.hide || []).map(String);
     const show = (options.show || []).map(String);

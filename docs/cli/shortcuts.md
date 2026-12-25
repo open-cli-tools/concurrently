@@ -71,3 +71,45 @@ $ concurrently -n js,ts 'yarn run lint:js' 'yarn run lint:ts'
 > If you use this syntax with double quotes (`"`), bash and other shells might fail
 > parsing it. You'll need to escape the `!`, or use single quote (`'`) instead.<br/>
 > See [here](https://serverfault.com/a/208266/160539) for more information.
+
+## File wildcards
+
+It's also possible to run a command once for each file that matches a wildcard.<br/>
+To do so, write the wildcard as `*(!<some pattern>)`, which leaves out the files whose name matches the pattern.
+For example, given a directory with `webpack.config.base.js`, `webpack.config.dev.js` and `webpack.config.prod.js`:
+
+```bash
+$ concurrently 'webpack --config webpack.config.*(!base).js'
+# is equivalent to
+$ concurrently -n dev,prod 'webpack --config webpack.config.dev.js' 'webpack --config webpack.config.prod.js'
+```
+
+If there's nothing to leave out, use an empty pattern:
+
+```bash
+$ concurrently 'webpack --config webpack.config.*(!).js'
+# is equivalent to
+$ concurrently -n base,dev,prod 'webpack --config webpack.config.base.js' 'webpack --config webpack.config.dev.js' 'webpack --config webpack.config.prod.js'
+```
+
+Directories can be matched too, in which case only those containing the rest of the path are used:
+
+```bash
+$ concurrently 'tsc -p packages/*(!legacy)/tsconfig.json'
+# is equivalent to
+$ concurrently -n client,server 'tsc -p packages/client/tsconfig.json' 'tsc -p packages/server/tsconfig.json'
+```
+
+A few things to keep in mind:
+
+- A `*` that isn't followed by `(!...)` is left for the shell to expand.
+  For example, `eslint src/*.js` still runs ESLint only once, with all of the files.
+- The commands are named the same way as with script wildcards: after what the wildcard matched, prefixed by the command's name, if it has one.
+- The pattern is a regular expression, so `*(!base|dev)` leaves out both. It's tested against the whole name of the file or directory that the wildcard is in, but not against the rest of the path.
+- Paths are relative to the directory that the command starts in. A `cd` in the command itself isn't taken into account.
+- `bun run` followed by a path, such as `bun run scripts/*(!base).ts`, looks for matching scripts first, and then for files.
+- If no files match, the command runs as it was written. Most shells will reject it with a syntax error.
+- Files whose name starts with a `.` are only matched if the `.` is written before the wildcard, for example `.env.*(!local)`.
+- Only the first file wildcard of each command is expanded, and its path can't contain quotes, other wildcards, variables or `~`.
+  The pattern can't contain spaces or parentheses.
+- Commands that use shell arithmetic (`$((...))`) or conditionals (`[[ ... ]]`) before the wildcard aren't expanded.

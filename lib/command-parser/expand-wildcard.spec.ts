@@ -290,6 +290,34 @@ describe.each(['npm run', 'yarn run', 'pnpm run', 'bun run', 'node --run'])(
     },
 );
 
+describe(`with a 'bun run' prefix and a file wildcard`, () => {
+    it.each(['scripts/*(!base).ts', '*(!base).ts'])(
+        'leaves %s to be expanded to files if no scripts match',
+        (glob) => {
+            readPackage.mockReturnValue({ scripts: { build: '' } });
+
+            const command = `bun run ${glob} --foo`;
+            expect(parser.parse({ name: '', command })).toEqual({ name: '', command });
+            // As when using the `bun:` shortcut
+            expect(parser.parse({ name: glob, command })).toEqual({ name: '', command });
+        },
+    );
+
+    it('expands to matching scripts first', () => {
+        readPackage.mockReturnValue({ scripts: { 'scripts/base': '', 'scripts/dev': '' } });
+
+        expect(parser.parse(createCommandInfo('bun run scripts/*(!base)'))).toEqual([
+            { name: 'dev', command: 'bun run scripts/dev' },
+        ]);
+    });
+
+    it('expands to nothing if it is not a path', () => {
+        readPackage.mockReturnValue({});
+
+        expect(parser.parse(createCommandInfo('bun run lint:*(!fix)'))).toEqual([]);
+    });
+});
+
 describe(`with a 'deno task' prefix`, () => {
     it('expands to all scripts matching pattern', () => {
         readDeno.mockReturnValue({

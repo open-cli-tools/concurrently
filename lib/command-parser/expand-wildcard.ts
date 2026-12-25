@@ -8,6 +8,9 @@ import { CommandParser } from './command-parser.js';
 // Matches a negative filter surrounded by '(!' and ')'.
 const OMISSION = /\(!([^)]+)\)/;
 
+// Matches a file wildcard in something that looks like a path, as opposed to a script name.
+const FILE_WILDCARD = /^(?=.*\*\(!)(?:.*[\\/]|.*\.\w+$)/;
+
 /**
  * Finds wildcards in 'npm/yarn/pnpm/bun run', 'node --run' and 'deno task'
  * commands and replaces them with all matching scripts in the NodeJS and Deno
@@ -123,6 +126,11 @@ export class ExpandWildcard implements CommandParser {
                     name: prefix + match,
                 });
             }
+        }
+
+        // Bun also runs files, so without matching scripts, leave it to be expanded as such.
+        if (!commands.length && command === 'bun run' && FILE_WILDCARD.test(scriptGlob)) {
+            return { ...commandInfo, name: prefix };
         }
 
         return commands;

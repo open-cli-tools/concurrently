@@ -655,3 +655,31 @@ describe('--passthrough-arguments', () => {
         expect(lines).toContainEqual(expect.stringContaining('[1] echo exited with code 0'));
     });
 });
+
+describe('file wildcards', () => {
+    it('run one command per matching file', async () => {
+        const lines = await run(
+            '"node __fixtures__/print-args.js __fixtures__/*(!sleep).js"',
+        ).getLogLines();
+
+        expect(lines).toHaveLength(4);
+        expect(lines).toContainEqual('[print-args] ["__fixtures__/print-args.js"]');
+        expect(lines).toContainEqual('[read-echo] ["__fixtures__/read-echo.js"]');
+    });
+
+    it.skipIf(isWindows)('run a single command if meant for the shell', async () => {
+        const lines = await run(
+            '"node __fixtures__/print-args.js __fixtures__/*.js"',
+        ).getLogLines();
+
+        expect(lines).toContainEqual(
+            '[0] ["__fixtures__/print-args.js","__fixtures__/read-echo.js","__fixtures__/sleep.js"]',
+        );
+    });
+
+    it.skipIf(isWindows)('fail if there are no matching files', async () => {
+        const exit = await run('"node __fixtures__/print-args.js *(!).nope"').exit;
+
+        expect(exit.code).toBeGreaterThan(0);
+    });
+});
