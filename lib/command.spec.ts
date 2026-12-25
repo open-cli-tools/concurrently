@@ -472,6 +472,14 @@ describe('#kill()', () => {
 
         expect(close).toMatchObject({ exitCode: 1, killed: true });
     });
+
+    it('sends the signal every time it is called', () => {
+        createdCommand.command.start();
+        createdCommand.command.kill();
+        createdCommand.command.kill();
+
+        expect(killProcess).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('.canKill()', () => {

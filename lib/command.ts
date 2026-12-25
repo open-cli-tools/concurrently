@@ -172,6 +172,12 @@ export class Command implements CommandInfo {
     killed = false;
     exited = false;
 
+    /**
+     * Signals that the current process has been sent via `kill()`.
+     * Starting the command again clears it.
+     */
+    readonly sentSignals = new Set<string>();
+
     state: CommandState = 'stopped';
 
     constructor(
@@ -200,6 +206,7 @@ export class Command implements CommandInfo {
         this.changeState('started');
         this.process = child;
         this.pid = child.pid;
+        this.sentSignals.clear();
         const startDate = new Date(Date.now());
         const highResStartTime = process.hrtime();
         this.timer.next({ startDate });
@@ -317,6 +324,7 @@ export class Command implements CommandInfo {
     kill(code?: string) {
         if (Command.canKill(this)) {
             this.killed = true;
+            this.sentSignals.add(code || 'SIGTERM');
             this.killProcess(this.pid, code);
         }
     }

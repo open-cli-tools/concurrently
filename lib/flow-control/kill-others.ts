@@ -59,14 +59,18 @@ export class KillOthers implements FlowController {
             closeState.subscribe(() => {
                 this.abortController?.abort();
 
+                const killSignal = this.killSignal || 'SIGTERM';
                 const killableCommands = commands.filter((command) => Command.canKill(command));
-                if (killableCommands.length) {
-                    this.logger.logGlobalEvent(
-                        `Sending ${this.killSignal || 'SIGTERM'} to other processes..`,
-                    );
-                    killableCommands.forEach((command) => command.kill(this.killSignal));
-                    this.maybeForceKill(killableCommands);
+                // A process that already got the signal may still be shutting down. Many programs
+                // take a second one as a request to quit immediately, so don't send it again.
+                const commandsToSignal = killableCommands.filter(
+                    (command) => !command.sentSignals.has(killSignal),
+                );
+                if (commandsToSignal.length) {
+                    this.logger.logGlobalEvent(`Sending ${killSignal} to other processes..`);
+                    commandsToSignal.forEach((command) => command.kill(this.killSignal));
                 }
+                this.maybeForceKill(killableCommands);
             }),
         );
 
