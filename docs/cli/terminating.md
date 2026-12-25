@@ -37,6 +37,7 @@ $ concurrently --kill-others --kill-signal SIGKILL 'npm start' 'npm test'
 
 ### Timeout
 
+`--kill-others` sends the kill signal to each process only once.
 In case you have a misbehaving process that ignores the kill signal, you can force kill it after some
 timeout (in milliseconds) by using the `--kill-timeout` flag.
 This sends a `SIGKILL`, which cannot be caught.

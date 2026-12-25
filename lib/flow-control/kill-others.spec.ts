@@ -6,6 +6,7 @@ import {
     createFakeProcess,
     FakeCommand,
 } from '../__fixtures__/fake-command.js';
+import { ChildProcess, Command, KillProcess } from '../command.js';
 import { Logger } from '../logger.js';
 import { KillOthers, ProcessCloseCondition } from './kill-others.js';
 
@@ -115,6 +116,88 @@ it('does not try to kill processes already dead', () => {
     expect(logger.logGlobalEvent).not.toHaveBeenCalled();
     expect(commands[0].kill).not.toHaveBeenCalled();
     expect(commands[1].kill).not.toHaveBeenCalled();
+});
+
+describe('when a process is still closing', () => {
+    let killProcess: KillProcess;
+    let processes: ChildProcess[];
+    let startedCommands: Command[];
+    beforeEach(() => {
+        killProcess = vi.fn();
+        processes = [];
+        // The fake command's `kill()` does nothing, but here it matters what each process has received.
+        startedCommands = [0, 1, 2].map((index) => {
+            const spawn = () => (processes[index] = createFakeProcess(index + 1));
+            const info = { index, name: '', command: 'foo' };
+            const command = new Command(info, {}, spawn, killProcess);
+            command.start();
+            return command;
+        });
+    });
+
+    it('does not send it the same signal again', () => {
+        createWithConditions(['success']).handle(startedCommands);
+        processes[0].emit('close', 0, null);
+        processes[1].emit('close', 0, null);
+
+        expect(vi.mocked(killProcess).mock.calls).toEqual([
+            [2, undefined],
+            [3, undefined],
+        ]);
+        expect(logger.logGlobalEvent).toHaveBeenCalledExactlyOnceWith(
+            'Sending SIGTERM to other processes..',
+        );
+    });
+
+    it('does not send a signal that something else has already sent', () => {
+        createWithConditions(['success']).handle(startedCommands);
+        startedCommands.forEach((command) => command.kill('SIGTERM'));
+        vi.mocked(killProcess).mockClear();
+        processes[0].emit('close', 0, null);
+
+        expect(killProcess).not.toHaveBeenCalled();
+        expect(logger.logGlobalEvent).not.toHaveBeenCalled();
+    });
+
+    it('sends the signal if the process has only received a different one', () => {
+        createWithConditions(['success']).handle(startedCommands);
+        startedCommands[1].kill('SIGINT');
+        vi.mocked(killProcess).mockClear();
+        processes[0].emit('close', 0, null);
+
+        expect(killProcess).toHaveBeenCalledWith(2, undefined);
+        expect(killProcess).toHaveBeenCalledWith(3, undefined);
+    });
+
+    it('sends the signal again if the command has restarted', () => {
+        createWithConditions(['success']).handle(startedCommands);
+        processes[0].emit('close', 0, null);
+        processes[1].emit('close', null, 'SIGTERM');
+        startedCommands[1].start();
+        vi.mocked(killProcess).mockClear();
+        processes[2].emit('close', 0, null);
+
+        expect(killProcess).toHaveBeenCalledExactlyOnceWith(2, undefined);
+        expect(logger.logGlobalEvent).toHaveBeenCalledTimes(2);
+    });
+
+    it('force kills it after a timeout, even if something else has sent the signal', () => {
+        vi.useFakeTimers();
+
+        createWithConditions(['success'], { timeoutMs: 500 }).handle(startedCommands);
+        startedCommands.forEach((command) => command.kill('SIGTERM'));
+        vi.mocked(killProcess).mockClear();
+        processes[0].emit('close', 0, null);
+        vi.advanceTimersByTime(500);
+
+        expect(vi.mocked(killProcess).mock.calls).toEqual([
+            [2, 'SIGKILL'],
+            [3, 'SIGKILL'],
+        ]);
+        expect(logger.logGlobalEvent).toHaveBeenCalledExactlyOnceWith(
+            'Sending SIGKILL to 2 processes..',
+        );
+    });
 });
 
 it('force kills misbehaving processes after a timeout', () => {
