@@ -366,13 +366,11 @@ function getWeek(date: Date, options: FormatterOptions) {
 }
 
 function getWeekOfMonth(date: Date, options: FormatterOptions) {
-    const current = new Date(date);
-    current.setHours(0, 0, 0, 0);
-
+    const currentWeekStart = startOfWeek(new Date(date), options);
     const monthWeekStart = startOfWeek(new Date(date.getFullYear(), date.getMonth(), 1), options);
 
     const weekMs = 7 * 24 * 3600 * 1000;
-    return Math.floor((date.getTime() - monthWeekStart.getTime()) / weekMs) + 1;
+    return Math.round((currentWeekStart.getTime() - monthWeekStart.getTime()) / weekMs) + 1;
 }
 
 function getDayOfYear(date: Date) {
