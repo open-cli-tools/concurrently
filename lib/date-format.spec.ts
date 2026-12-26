@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { DateFormatter, FormatterOptions } from './date-format.js';
 
@@ -430,6 +430,85 @@ describe('tokens', () => {
             ],
             { locale: 'de-DE' },
         );
+
+        describe('across DST transitions', () => {
+            const originalTz = process.env.TZ;
+
+            afterEach(() => {
+                if (originalTz === undefined) {
+                    delete process.env.TZ;
+                } else {
+                    process.env.TZ = originalTz;
+                }
+            });
+
+            it.each([
+                // Spring forward in America/New_York (2024-03-10): Sunday midnights stay in the new week
+                {
+                    tz: 'America/New_York',
+                    locale: 'en',
+                    input: '2024-03-17T00:00:00',
+                    expected: '4',
+                },
+                {
+                    tz: 'America/New_York',
+                    locale: 'en',
+                    input: '2024-03-24T00:30:00',
+                    expected: '5',
+                },
+                {
+                    tz: 'America/New_York',
+                    locale: 'en',
+                    input: '2024-03-31T00:00:00',
+                    expected: '6',
+                },
+                // Fall back in America/New_York (2024-11-03): Saturday late nights stay in the current week
+                {
+                    tz: 'America/New_York',
+                    locale: 'en',
+                    input: '2024-11-09T23:30:00',
+                    expected: '2',
+                },
+                {
+                    tz: 'America/New_York',
+                    locale: 'en',
+                    input: '2024-11-10T00:00:00',
+                    expected: '3',
+                },
+                {
+                    tz: 'America/New_York',
+                    locale: 'en',
+                    input: '2024-11-30T23:30:00',
+                    expected: '5',
+                },
+                // Monday-start locale across Europe/Berlin spring forward (2025-03-30) and fall back (2024-10-27)
+                {
+                    tz: 'Europe/Berlin',
+                    locale: 'de-DE',
+                    input: '2025-03-31T00:00:00',
+                    expected: '6',
+                },
+                {
+                    tz: 'Europe/Berlin',
+                    locale: 'de-DE',
+                    input: '2024-10-27T23:30:00',
+                    expected: '4',
+                },
+                {
+                    tz: 'Europe/Berlin',
+                    locale: 'de-DE',
+                    input: '2024-10-28T00:00:00',
+                    expected: '5',
+                },
+            ])(
+                'in $tz ($locale) for "$input" returns "$expected"',
+                ({ tz, locale, input, expected }) => {
+                    process.env.TZ = tz;
+                    const formatter = new DateFormatter('W', { locale, calendar: 'gregory' });
+                    expect(formatter.format(new Date(input))).toBe(expected);
+                },
+            );
+        });
     });
 
     makeTests('day', 'd', [
