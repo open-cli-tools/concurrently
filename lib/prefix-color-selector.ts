@@ -59,7 +59,9 @@ export class PrefixColorSelector {
     private colorGenerator: Generator<string, string>;
 
     constructor(customColors: string | string[] = []) {
-        const normalizedColors = typeof customColors === 'string' ? [customColors] : customColors;
+        const normalizedColors = (
+            typeof customColors === 'string' ? [customColors] : customColors
+        ).map((color) => color.trim());
         this.colorGenerator = createColorGenerator(normalizedColors);
     }
 
