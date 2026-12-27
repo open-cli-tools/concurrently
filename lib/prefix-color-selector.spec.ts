@@ -40,6 +40,11 @@ describe('#getNextColor()', () => {
             customColors: ['  red  ', '  green  ', '  blue  '],
             expectedColors: ['red', 'green', 'blue'],
         },
+        'recognizes auto and excludes manual colors with surrounding whitespace': {
+            acceptableConsoleColors: ['green', 'blue', 'magenta'],
+            customColors: ['  green  ', '  auto  '],
+            expectedColors: ['green', 'blue', 'magenta', 'green', 'blue', 'magenta'],
+        },
         'accepts a string value for customColors': {
             customColors: 'red',
             expectedColors: ['red', 'red'],
