@@ -32,14 +32,29 @@ describe('ensureUtf8Codepage()', () => {
         expect(spawnSync).toHaveBeenNthCalledWith(1, 'cmd.exe', ['/s', '/c', 'chcp'], {
             encoding: 'utf8',
         });
-        expect(spawnSync).toHaveBeenNthCalledWith(2, 'cmd.exe', ['/s', '/c', 'chcp 65001'], {
-            stdio: 'ignore',
-        });
+        expect(spawnSync).toHaveBeenNthCalledWith(
+            2,
+            'cmd.exe',
+            ['/s', '/c', 'mode con cp select=65001'],
+            { stdio: 'ignore' },
+        );
 
         restore();
-        expect(spawnSync).toHaveBeenNthCalledWith(3, 'cmd.exe', ['/s', '/c', 'chcp 850'], {
-            stdio: 'ignore',
-        });
+        expect(spawnSync).toHaveBeenNthCalledWith(
+            3,
+            'cmd.exe',
+            ['/s', '/c', 'mode con cp select=850'],
+            { stdio: 'ignore' },
+        );
+    });
+
+    // chcp clears the screen when switching from/to e.g. 932 on Windows with a CJK system locale.
+    it('only uses chcp to read the codepage', () => {
+        const spawnSync = vi.fn().mockReturnValue(ok('Active code page: 932'));
+        ensureUtf8Codepage(spawnSync as unknown as SpawnSync, win32)();
+
+        const commands = spawnSync.mock.calls.map(([, args]) => args.at(-1));
+        expect(commands.filter((command) => command.includes('chcp'))).toEqual(['chcp']);
     });
 
     it('only restores once, even if called multiple times', () => {

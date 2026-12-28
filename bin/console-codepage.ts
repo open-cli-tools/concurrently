@@ -62,9 +62,12 @@ function readCodepage(spawnSync: SpawnSync): number | null {
 }
 
 function setCodepage(spawnSync: SpawnSync, codepage: number): boolean {
-    // `chcp` changes the codepage of the console this process is attached to regardless of where its
-    // own stdio points, so output can be safely discarded here rather than inherited -- otherwise its
-    // confirmation text (e.g. "Active code page: 65001.") would leak into concurrently's own output.
-    const result = spawnSync('cmd.exe', ['/s', '/c', `chcp ${codepage}`], { stdio: 'ignore' });
+    // `mode` changes the codepage of the console this process is attached to regardless of where
+    // its own stdio points, so output can be safely discarded here rather than inherited.
+    // `chcp <codepage>` can't be used, as it clears the screen when switching from/to a CJK
+    // codepage on Windows with a CJK system locale -- see open-cli-tools/concurrently#713.
+    const result = spawnSync('cmd.exe', ['/s', '/c', `mode con cp select=${codepage}`], {
+        stdio: 'ignore',
+    });
     return !result.error && result.status === 0;
 }
