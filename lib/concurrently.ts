@@ -254,7 +254,7 @@ export function concurrently(
               )
             : Number(options.maxProcesses)) || commandsLeft.length,
     );
-    for (let i = 0; i < maxProcesses; i++) {
+    for (let i = 0; i < maxProcesses && commandsLeft.length > 0; i++) {
         maybeRunMore(commandsLeft, options.abortSignal);
     }
 
