@@ -113,6 +113,13 @@ describe('#readPackage()', () => {
         expect(actualReadPackage).toEqual(expectedPackage);
     });
 
+    it('preserves U+FEFF inside script values', () => {
+        vi.spyOn(fs, 'existsSync').mockImplementation((path) => path === 'package.json');
+        vi.spyOn(fs, 'readFileSync').mockReturnValue('{"scripts":{"test":"echo a\uFEFFb"}}');
+
+        expect(ExpandWildcard.readPackage().scripts.test).toBe('echo a\uFEFFb');
+    });
+
     it('can handle errors reading package', () => {
         vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
             throw new Error('Error reading package');
@@ -162,6 +169,19 @@ describe('#readPackage()', () => {
         const actualReadPackage = ExpandWildcard.readPackage();
         expect(actualReadPackage).toEqual(expectedPackage);
     });
+});
+
+it.each([
+    ['package.json', 'npm', '\uFEFF{"scripts":{"test:unit":"vitest"}}'],
+    ['package.json5', 'pnpm', '\uFEFF// scripts\n{"scripts":{"test:unit":"vitest"}}'],
+])('expands scripts from %s with a UTF-8 BOM', (file, manager, contents) => {
+    vi.spyOn(fs, 'existsSync').mockImplementation((path) => path === file);
+    vi.spyOn(fs, 'readFileSync').mockReturnValue(contents);
+
+    const command = createCommandInfo(`${manager} run test:*`);
+    expect(new ExpandWildcard().parse(command)).toEqual([
+        { name: 'unit', command: `${manager} run test:unit` },
+    ]);
 });
 
 it('returns same command if not an npm run command', () => {

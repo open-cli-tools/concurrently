@@ -40,7 +40,8 @@ export class ExpandWildcard implements CommandParser {
                 json = fs.readFileSync('package.json5', { encoding: 'utf-8' });
             }
 
-            return JSONC.parse(json);
+            // npm and pnpm accept a leading UTF-8 byte order mark.
+            return JSONC.parse(json.replace(/^\uFEFF/, ''));
         } catch {
             return {};
         }
