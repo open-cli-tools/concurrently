@@ -216,7 +216,7 @@ export function concurrently(
                 logger: options.timings ? logger : undefined,
                 timestampFormat: options.timestampFormat,
             }),
-            new Teardown({ logger, spawn, commands: options.teardown || [] }),
+            new Teardown({ logger, spawn, commands: options.teardown || [], cwd: options.cwd }),
         ],
         prefixColors: options.prefixColors || [],
         additionalArguments: options.additionalArguments,
