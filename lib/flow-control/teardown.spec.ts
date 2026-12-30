@@ -46,6 +46,13 @@ describe('onFinish callback', () => {
         expect(spawn).toHaveBeenCalledWith(teardown, getSpawnOpts({ stdio: 'raw' }));
     });
 
+    it('runs teardown command in the given working directory', () => {
+        new Teardown({ spawn, logger, commands: [teardown], cwd: 'foobar' })
+            .handle(commands)
+            .onFinish();
+        expect(spawn).toHaveBeenCalledWith(teardown, getSpawnOpts({ stdio: 'raw', cwd: 'foobar' }));
+    });
+
     it('waits for teardown command to close', async () => {
         const child = createFakeProcess(1);
         spawn.mockReturnValue(child);
