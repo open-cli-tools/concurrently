@@ -101,6 +101,13 @@ const program = yargs(hideBin(process.argv))
             type: 'boolean',
             default: defaults.timings,
         },
+        'print-failing-stderr': {
+            describe:
+                'After a process exits with a non-zero code, print the stderr it produced.\n' +
+                'Useful when its live output was lost among the other processes.',
+            type: 'boolean',
+            default: defaults.printFailingStderr,
+        },
         shell: {
             describe:
                 'Shell to run commands with. Defaults to cmd.exe on Windows and /bin/sh elsewhere.',
@@ -219,7 +226,21 @@ const program = yargs(hideBin(process.argv))
         },
     })
     .group(
-        ['m', 'n', 's', 'r', 'no-color', 'hide', 'show', 'g', 'timings', 'shell', 'P', 'teardown'],
+        [
+            'm',
+            'n',
+            's',
+            'r',
+            'no-color',
+            'hide',
+            'show',
+            'g',
+            'timings',
+            'print-failing-stderr',
+            'shell',
+            'P',
+            'teardown',
+        ],
         'General',
     )
     .group(['p', 'c', 'l', 't', 'pad-prefix'], 'Prefix styling')
@@ -285,6 +306,7 @@ try {
             successCondition: args.success,
             timestampFormat: args.timestampFormat,
             timings: args.timings,
+            printFailingStderr: args.printFailingStderr,
             shell: args.shell,
             teardown: args.teardown,
             additionalArguments: args.passthroughArguments ? additionalArguments : undefined,

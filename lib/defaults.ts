@@ -78,6 +78,11 @@ export const cwd: string | undefined = undefined;
 export const timings = false;
 
 /**
+ * Whether to reprint a failing command's stderr after it exits.
+ */
+export const printFailingStderr = false;
+
+/**
  * Passthrough additional arguments to commands (accessible via placeholders) instead of treating them as commands.
  */
 export const passthroughArguments = false;
