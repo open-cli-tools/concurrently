@@ -39,6 +39,17 @@ $ concurrently --group 'echo Hello there && sleep 2 && echo General Kenobi!' 'ec
 [1] echo hi Star Wars fans exited with code 0
 ```
 
+## Failing stderr
+
+A process that exits with a non-zero code can reprint the stderr it produced, after the usual exit line. This is off by default, so live output is unchanged.
+
+```bash
+$ concurrently --print-failing-stderr --kill-others-on-fail 'echo ok' 'echo boom >&2 && exit 1'
+[1] boom
+[1] echo boom >&2 && exit 1 exited with code 1
+[1] boom
+```
+
 ## No Colors
 
 When piping concurrently's outputs to another command or file, you might want to force it to not use colors, as these can break the other command's parsing, or reduce the legibility of the output in non-terminal environments.

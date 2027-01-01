@@ -115,6 +115,12 @@ export type ConcurrentlyOptions = Omit<
     timings?: boolean;
 
     /**
+     * Reprint a command's stderr after it exits with a non-zero code.
+     * Off by default, so successful and failing runs keep logging as they do today.
+     */
+    printFailingStderr?: boolean;
+
+    /**
      * Clean up command(s) to execute before exiting concurrently.
      * These won't be prefixed and don't affect concurrently's exit code.
      */
@@ -190,7 +196,7 @@ export function concurrently(
             ...(options.padPrefix ? [new LoggerPadding({ logger })] : []),
             new LogError({ logger }),
             new LogOutput({ logger }),
-            new LogExit({ logger }),
+            new LogExit({ logger, printFailingStderr: options.printFailingStderr }),
             new InputHandler({
                 logger,
                 defaultInputTarget: options.defaultInputTarget,
